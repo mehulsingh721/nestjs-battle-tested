@@ -1,0 +1,16 @@
+.git
+node_modules
+dist
+coverage
+test
+docs
+.vscode
+.idea
+*.md
+# Real secrets live in these locally: never bake them into a layer.
+config.yaml
+config.example.yaml
+.env
+.env.*
+# Infrastructure-as-code state and providers; no image needs them.
+infra

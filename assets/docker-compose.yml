@@ -1,0 +1,76 @@
+name: <project>
+
+# `pnpm stack` (docker compose up -d --build --remove-orphans) brings up infra,
+# applies migrations, then the apps. `pnpm infra` starts only the backing
+# services, for the host-side `nest start -w` loop.
+
+# Only values that differ inside the network. Secrets come from the mounted
+# config.yaml; real env vars win over it (libs/contracts/src/env.ts).
+x-app-env: &app-env
+  NODE_ENV: development
+  DATABASE_URL: postgresql://app:app@postgres:5432/app
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  # Workers' gRPC addresses, by service name. Ports keep env.ts's defaults.
+  GRPC_ORDERS_HOST: orders
+
+x-app: &app
+  environment: *app-env
+  volumes: ['./config.yaml:/app/config.yaml:ro']
+  # The host, for dev-only services on it (Linux needs this; Docker Desktop
+  # resolves the name itself).
+  extra_hosts: ['host.docker.internal:host-gateway']
+  restart: unless-stopped
+  depends_on:
+    redis: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    ports: ['5432:5432'] # change if another local stack holds it
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U app']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379'] # change if another local stack holds it
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+  # Runs once and exits. The `build` stage carries the Prisma CLI and the
+  # schema, so it's reused rather than given an image of its own.
+  migrate:
+    build: {context: ., target: build, args: {APP: api}}
+    command: pnpm db:deploy
+    environment: *app-env
+    volumes: ['./config.yaml:/app/config.yaml:ro']
+    restart: 'no'
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  # The HTTP gateway: the only app published beyond loopback.
+  api:
+    <<: *app
+    build: {context: ., args: {APP: api}}
+    ports: ['3000:3000']
+
+  # A worker: gRPC on loopback only, for e2e and grpcurl on the host.
+  orders:
+    <<: *app
+    build: {context: ., args: {APP: orders}}
+    ports: ['127.0.0.1:50051:50051']
+    # Longer than its slowest job, or a stop kills the work and the retry repeats it.
+    stop_grace_period: 2m
+
+volumes:
+  pgdata:

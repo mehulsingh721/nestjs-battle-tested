@@ -1,0 +1,227 @@
+# Caching reads in Redis
+
+## Contents
+1. The rules
+2. When not to cache (the exceptions)
+3. The cache module and `CacheService.getOrSet`
+4. Keys: one builder per entity
+5. Invalidation: one helper per entity
+6. TTLs
+7. Redis hygiene
+8. Checklist
+
+## 1. The rules
+
+1. **Every read method is cached by default.** That covers the service methods behind RPC read handlers, and any other read whose result is asked for more than once. A read that isn't cached says why in a one-line comment (§2).
+2. **The owner caches; callers don't.** Only the service that owns the data caches it. A caller asks the owner over RPC (`transports.md` §1a), and the owner answers from its cache. If callers cached each other's answers, nobody could invalidate those copies, because only the owner knows when its data changes.
+3. **Use cache-aside with coalescing:** `getOrSet(key, schema, fetch, ttl)`. On a miss, concurrent requests for the same key share a single fetch, so a hot key expiring can't stampede the database.
+4. **Each entity gets one key builder.** Every key for an entity comes from one place, so the code that reads a key and the code that deletes it can't spell it differently.
+5. **Each entity gets one invalidation helper.** Every write path calls it after the write commits, and it deletes every key derived from that entity: by id, by other lookups, and the lists it appears in.
+6. **Every key has a TTL.** Nothing is written without one. The TTL is the backstop for an invalidation someone forgot, and it keeps Redis from growing forever.
+7. **A cache failure never fails the read.** If Redis is down or a value doesn't parse, log it and fall through to the source.
+
+## 2. When not to cache (the exceptions)
+
+Caching every read is the default, not a law. Skip the cache when serving stale data would be wrong, or when the cache can't help. Mark the method so the next reader knows it was a decision:
+
+```ts
+// No cache: balances must be exact at the moment of a trade.
+async getBalance(userId: string): Promise<BalanceView> { … }
+```
+
+Typical exceptions:
+
+| Read | Why not cache it |
+|---|---|
+| Money, balances, credits, inventory, anything a decision is made on | Stale data causes wrong actions. Read the source, usually inside the transaction that acts on it. |
+| Reads inside a write transaction | The transaction needs its own consistent view, not a value cached before it began. |
+| Authorization checks at the moment of decision (role, membership, revoked tokens) | A removed member must lose access now, not after the TTL. Cache only with explicit invalidation on revoke, plus a very short TTL. |
+| Open-ended queries: free-text search, arbitrary filters, cursor pages | Each combination is its own key, so the hit rate is near zero and Redis just fills up. |
+| Data that changes faster than any useful TTL (live prices, positions) | Serve it from the stream or the source. A pub/sub feed is the "cache". |
+| One-off admin, audit or export reads | Rarely repeated, often large, and staleness confuses whoever is investigating. |
+| Very large payloads | Serialization cost and Redis memory outweigh a database read. Cache a summary instead. |
+| Secrets and tokens | Never put them in a shared cache. |
+
+If unsure, cache with a short TTL and explicit invalidation, and measure the hit rate before tuning it.
+
+## 3. The cache module and `CacheService`
+
+Use Nest's own caching module (`@nestjs/cache-manager`) with a Redis store, set up as the Nest caching docs show for your installed version. Wrap it in one `CacheService` in a shared lib, so every service gets the same coalescing, parsing and failure handling.
+
+```ts
+// libs/cache/src/cache.module.ts
+@Global()
+@Module({
+  imports: [
+    NestCacheModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: AppConfig) => ({
+        // Check the docs for the store factory your cache-manager version expects.
+        // redisUrl() builds redis://host:port from REDIS_HOST/REDIS_PORT (never logged).
+        stores: [createKeyv(redisUrl(config), { namespace: cacheConstants.namespace })],
+        ttl: cacheConstants.defaultTtlMs, // rule 6: nothing without a TTL
+      }),
+    }),
+  ],
+  providers: [CacheService],
+  exports: [CacheService],
+})
+export class CacheModule {}
+```
+
+```ts
+// libs/cache/src/cache.service.ts
+@Injectable()
+export class CacheService {
+  private readonly log = new Logger(CacheService.name);
+  /** Misses in flight in this process. LIMIT: per process; replicas each fetch a cold key once. */
+  private readonly inflight = new Map<string, Promise<unknown>>();
+
+  constructor(@Inject(CACHE_MANAGER) private readonly cache: Cache) {}
+
+  /** Cache-aside: the cached value if it parses, else one shared fetch, stored for `ttlMs`. */
+  async getOrSet<S extends z.ZodTypeAny>(
+    key: string,
+    schema: S,
+    fetch: () => Promise<z.input<S>>,
+    ttlMs: number = cacheConstants.defaultTtlMs,
+  ): Promise<z.infer<S>> {
+    const hit = await this.read(key, schema);
+    if (hit !== undefined) return hit;
+
+    const pending = this.inflight.get(key);
+    if (pending) return pending as Promise<z.infer<S>>;
+
+    const run = (async () => {
+      try {
+        const value = schema.parse(await fetch());
+        await this.write(key, value, ttlMs);
+        return value;
+      } finally {
+        this.inflight.delete(key);
+      }
+    })();
+    this.inflight.set(key, run);
+    return run;
+  }
+
+  /** Deletes keys; a failure is logged, and the TTL is the backstop. */
+  async invalidate(...keys: string[]): Promise<void> {
+    try {
+      await Promise.all(keys.map((key) => this.cache.del(key)));
+    } catch (error) {
+      this.log.warn({ err: error, keys }, 'cache invalidation failed');
+    }
+  }
+
+  /** Data from outside the process is parsed, never asserted: dates, numbers and shapes come back right. */
+  private async read<S extends z.ZodTypeAny>(key: string, schema: S): Promise<z.infer<S> | undefined> {
+    try {
+      const raw = await this.cache.get<unknown>(key);
+      if (raw === undefined || raw === null) return undefined;
+      const parsed = schema.safeParse(raw);
+      if (parsed.success) return parsed.data;
+      this.log.warn({ key }, 'cached value no longer matches its schema; refetching');
+      return undefined;
+    } catch (error) {
+      this.log.warn({ err: error, key }, 'cache read failed; reading the source');
+      return undefined;
+    }
+  }
+
+  private async write(key: string, value: unknown, ttlMs: number): Promise<void> {
+    try {
+      await this.cache.set(key, value, ttlMs);
+    } catch (error) {
+      this.log.warn({ err: error, key }, 'cache write failed');
+    }
+  }
+}
+```
+
+- **Values are parsed on the way out.** JSON turns `Date`s into strings, and an older deploy may have cached an older shape. A failed parse is treated as a miss. Never guess types from the stored string. (A store that turns `"0012"` into `12` is a real bug that ships.)
+- **`fetch` returns the contract type** (`OrderView`), not an ORM row with relations. Cache what the RPC sends back.
+- Use the service everywhere. Don't use Nest's `CacheInterceptor` at the gateway for data that a worker owns: it caches per URL, so nothing can invalidate it when the owner writes.
+
+Usage in the owner:
+
+```ts
+async get(id: string): Promise<OrderView> {
+  return this.cache.getOrSet(orderCacheKeys.byId(id), orderView, () => this.load(id), orderConstants.cacheTtlMs.byId);
+}
+```
+
+## 4. Keys: one builder per entity
+
+```ts
+// apps/orders/src/orders.helper.ts
+/** Every Redis key an order lives under. Reads and invalidation both use these. */
+export const orderCacheKeys = {
+  byId: (id: string): string => `${cacheConstants.prefixes.order}:id:${id}`,
+  byNumber: (number: string): string => `${cacheConstants.prefixes.order}:number:${number.toLowerCase()}`,
+  listByCustomer: (customerId: string): string => `${cacheConstants.prefixes.order}:customer:${customerId}`,
+  featured: (region: Region): string => `${cacheConstants.prefixes.order}:featured:${region}`,
+};
+```
+
+- **The prefixes are wire strings,** so they live in `libs/constants` (`cacheConstants.prefixes`), one per entity. Two services must never share a prefix.
+- **Put a version in the prefix** (`order:v2`) and bump it when the cached shape changes incompatibly. The old keys then age out on their TTL instead of failing to parse during a deploy. That's expand-then-contract for the cache.
+- **Normalize the inputs in the builder** (lowercase an email or address, sort a filter's fields), so two spellings of one lookup share a key.
+- Use ids in keys, never whole objects or raw user input. Hash a long filter if you must cache one.
+
+## 5. Invalidation: one helper per entity
+
+```ts
+// apps/orders/src/orders.service.ts
+/** Every key derived from this order. Called by every write path, after commit. */
+private async invalidateOrder(order: Pick<Order, 'id' | 'number' | 'customerId' | 'region'>): Promise<void> {
+  await this.cache.invalidate(
+    orderCacheKeys.byId(order.id),
+    orderCacheKeys.byNumber(order.number),
+    orderCacheKeys.listByCustomer(order.customerId),
+    orderCacheKeys.featured(order.region),
+  );
+}
+```
+
+- **Invalidate after the transaction commits,** never inside it. Deleting first opens a window: a concurrent read caches the old row before your commit lands, and that stale value stays until the TTL runs out.
+- **When a field used in a key changes** (a renamed number, a moved region), invalidate the keys built from the *old* value as well as the new one. Load the old row first.
+- **The list keys an entity appears in** are invalidated with it, or given a short TTL if listing every one isn't practical. Write down which you chose.
+- **Only the owner writes its tables** (`transports.md` §1a), so only the owner needs this helper. If another service genuinely must change the owner's data, it calls the owner's write RPC, which writes and invalidates. A direct table write from elsewhere leaves the owner's cache stale for a full TTL.
+- Never invalidate by pattern (`KEYS order:*`). It blocks Redis. If you truly need group invalidation, keep a Redis set of the group's keys, or bump a version stored in the group's key.
+
+## 6. TTLs
+
+- Every TTL is a named constant with a reason, per entity and per kind of read:
+  ```ts
+  cacheTtlMs: {
+    /** Detail page; writes invalidate it, so this only bounds a missed invalidation. */
+    byId: 3 * timeConstants.minuteMs,
+    /** Lists change with every member write; short, so a missed invalidation heals fast. */
+    list: 90 * timeConstants.secondMs,
+    /** Per-user feeds: not invalidated on others' writes, so the TTL is the freshness bound. */
+    perUser: timeConstants.minuteMs,
+  },
+  ```
+- `cacheConstants.defaultTtlMs` applies whenever a caller passes none. Never write a key without a TTL.
+- Choose a TTL from **how stale the read is allowed to be**, not from how slow the query is. Invalidation keeps the data fresh; the TTL only limits the damage when an invalidation is missed.
+- When a whole cohort of keys is written at once (a warm-up, a batch job), add jitter (±10%) so the keys don't all expire, and all miss, in the same second.
+
+## 7. Redis hygiene
+
+- **Keep the cache's keys apart from BullMQ's.** Give the cache its own namespace or prefix, and its own DB index or instance if you can. Never run `FLUSHDB` or `FLUSHALL` on a Redis that queues share. It deletes jobs.
+- **Use `SCAN`, never `KEYS`,** in anything that runs in production.
+- **Never log the connection URL.** It carries the password. Log the host only, or a URL with the credentials replaced.
+- **Size it with eviction in mind.** A cache-only instance can use `allkeys-lru`. An instance shared with queues must use `noeviction`, because evicted jobs are lost, which is one more reason to separate them.
+- **Watch the hit rate per prefix.** A cached read with a hit rate near zero is an exception from §2 that nobody marked.
+
+## 8. Checklist
+
+- [ ] Every new read method is cached through `getOrSet`, or has a `// No cache: <reason>` comment
+- [ ] Only the owning service caches the data; no caller caches another service's answer
+- [ ] The key comes from the entity's key builder; the prefix and version are in constants
+- [ ] Every write path calls the entity's invalidation helper after commit, covering old and new key values
+- [ ] Every key has a named TTL with a reason
+- [ ] Cached values are parsed with the contract schema on read
+- [ ] Cache errors fall through to the source and never fail the request
+- [ ] No `KEYS`, `FLUSHDB` or pattern deletes; the cache namespace is separate from the queues
