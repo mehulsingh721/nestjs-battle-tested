@@ -47,10 +47,11 @@ import { fromPrisma, PostgresOutboxStore } from '@nestjs/outbox/postgres';
 @Module({
   imports: [
     OutboxModule.forRootAsync({
-      useFactory: () => ({
+      inject: [ConfigService],
+      useFactory: (config: AppConfig) => ({
         relay: {
           // OUTBOX_RELAY is declared in the env schema (config.md); 'off' makes an API-only instance.
-          enabled: env().OUTBOX_RELAY !== 'off',
+          enabled: config.get('OUTBOX_RELAY', { infer: true }) !== 'off',
           pollInterval: '1s',
           lease: '30s',
           publishTimeout: '10s',
@@ -73,7 +74,7 @@ export class OrdersModule {}
 ```
 
 - **Without a registered store, the outbox falls back to memory.** That isn't durable and can't join your transaction, and the package refuses to start that way when `NODE_ENV=production`. Always register the Postgres store.
-- **Its tables need migrating.** Run `npx @nestjs/outbox migrate` in the deploy's migrate step (the compose `migrate` one-shot), and `npx @nestjs/outbox status` in CI, which exits 1 while the schema is behind. Automatic migration is off in production by design.
+- **Its tables need migrating, in the same step as yours.** Make the `db:deploy` script run both: `prisma migrate deploy && npx @nestjs/outbox migrate`. The compose `migrate` one-shot and every deploy then apply both with one command (the CLI reads `DATABASE_URL` and needs `pg` installed). Run `npx @nestjs/outbox status` in CI, which exits 1 while the schema is behind. Automatic migration is off in production by design.
 - **Pass the interactive transaction client.** `fromPrisma(prisma)` executes on the client that `prisma.$transaction(async (tx) => …)` hands its callback. The array form, `$transaction([a, b])`, can't include an `outbox.add()`. Prisma's interactive transactions have their own wait and timeout defaults; `fromPrisma` takes a second argument to change them, and long transactions are a smell anyway.
 - **Postgres stays at `READ COMMITTED`,** which the store checks at startup.
 
@@ -170,8 +171,25 @@ IdempotencyModule.forRoot({
   // Runs after guards, so req.user is set. Keys never collide across users.
   scope: (req: { user?: SessionUser }) => req.user?.id,
 }),
-// plus one store provider: a Redis store (this stack already runs Redis) or a Postgres one, per the docs
+// plus one store you write: see "The store" below
 ```
+
+**The store is yours to write.** `@nestjs/idempotency` ships only an in-memory store (refused in production), the `IdempotencyStore` contract and a contract test suite (`idempotencyStoreContract` from `@nestjs/idempotency/testing`). There's no `@nestjs/idempotency/redis` or `/postgres` to import, so don't invent one. Write a small class from the docs' examples and register it from its constructor:
+
+```ts
+// apps/api/src/idempotency/redis-idempotency.store.ts: implements acquire, complete, release, extend
+@Injectable()
+export class RedisIdempotencyStore implements IdempotencyStore {
+  constructor(@Inject(REDIS) private readonly redis: Redis, storage: IdempotencyStorage) {
+    storage.registerSource(this); // one store per app; a second registration throws
+  }
+  // acquire/complete/release/extend: atomic Lua scripts, as in the docs' Redis example
+}
+```
+
+- **Redis store:** give it its own key prefix (the docs use `idem:`; add the app, `idem:api:`), and run it on a Redis with `noeviction`. An evicted record silently lets a retry run again. Records expire by their own TTL.
+- **Postgres store:** a table keyed by a hash of the key, with an index on the expiry. Prune expired rows from a scheduled job.
+- **Either way,** run `idempotencyStoreContract` against it in a spec. It checks atomicity under concurrent callers, which is the whole point.
 
 ```ts
 @Post()
@@ -190,7 +208,7 @@ create(@Body() dto: OrderCreateDto, @Headers('idempotency-key') key: string): Pr
 | The same key with a different body or URL | 422 `IDEMPOTENCY_KEY_REUSED` (a client bug) |
 | A retry after a 5xx | Runs again: errors of 500 and up aren't stored, so the key is released |
 
-- **The store must be durable and shared.** The in-memory store is refused in production. One store per app.
+- **The store must be durable and shared by every replica.** The in-memory store is refused in production. One store per app.
 - **Put it on routes that create, charge, send or start paid work:** `POST` creates and action endpoints (`/orders/:id/pay`). Not on `GET`s, and not on naturally idempotent `PUT`s.
 - **Size `ttl`** (default 24h) longer than the client's retry window.
 

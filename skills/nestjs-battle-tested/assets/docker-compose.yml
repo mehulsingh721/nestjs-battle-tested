@@ -51,6 +51,8 @@ services:
   # schema, so it's reused rather than given an image of its own.
   migrate:
     build: {context: ., target: build, args: {APP: api}}
+    # db:deploy runs `prisma migrate deploy`, then `npx @nestjs/outbox migrate`
+    # if the app uses the outbox (reliability.md §3): one command, both schemas.
     command: pnpm db:deploy
     environment: *app-env
     volumes: ['./config.yaml:/app/config.yaml:ro']

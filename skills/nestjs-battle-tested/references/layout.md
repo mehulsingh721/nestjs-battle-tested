@@ -44,6 +44,8 @@
 
 Stack defaults: Node Active LTS, NestJS current major, TypeScript strict, pnpm, Prisma, BullMQ, zod + nestjs-zod, nestjs-pino, `@nestjs/microservices` (gRPC + Redis). Check the current versions at install time, not from memory.
 
+**One shared database is the default.** Because services never read each other's tables (`transports.md` §1a), one can later move to its own schema or database when its load, compliance needs or team ownership require it ([Database per Service](https://microservices.io/patterns/data/database-per-service.html)). Record that split in `DECISIONS.md`.
+
 ## 2. Scaffolding a new project
 
 1. `nest new <name> --package-manager pnpm --strict`, then convert it to a monorepo: `nest g app api` (this sets `"monorepo": true`) and remove the default app.
@@ -51,7 +53,7 @@ Stack defaults: Node Active LTS, NestJS current major, TypeScript strict, pnpm, 
 3. Create the libs with `nest g lib <name>`, choosing `@<scope>` as the prefix. Start with `constants`, `contracts`, `db`, `queue` and `observability`.
 4. Write `libs/contracts/src/env.ts` as `config.md` describes: the `config.yaml` loader, plus one zod schema for every setting, parsed once, failing fast at boot. Expose it through `ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, validate: () => ({ ...env() }) })`, wrapped in an `appConfigModule()` function so importing the lib doesn't parse the environment. Inject `ConfigService<Env, true>` in classes. Call `env()` directly only in `main.ts` and in transport factories.
 5. Write the project's `AGENTS.md` from `assets/AGENTS.template.md`. If the team's agent reads a different file (`CLAUDE.md`, `GEMINI.md`, `.cursor/rules`), point it at `AGENTS.md` with an import or a symlink, so there's one copy of the rules. Fill in only the parts that belong to this project: its prime directive, its never-build list and its spec map.
-6. Add `"proto:sync"`, `"db:generate"`, `"db:migrate"`, `"db:deploy"`, `"infra"` (compose up of the infra services only) and `"stack"` scripts.
+6. Add `"proto:sync"`, `"db:generate"`, `"db:migrate"`, `"db:deploy"`, `"infra"` (compose up of the infra services only) and `"stack"` scripts. If the app uses the outbox, `db:deploy` runs `prisma migrate deploy && npx @nestjs/outbox migrate`, so every deploy migrates both.
 7. Start `DECISIONS.md` with the choices made while scaffolding.
 
 ## 3. Adding an app

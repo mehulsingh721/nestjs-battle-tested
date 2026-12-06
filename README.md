@@ -90,7 +90,13 @@ git clone https://github.com/mehulsingh721/nestjs-battle-tested
 cp -R nestjs-battle-tested/skills/nestjs-battle-tested <your-agent's-skills-folder>/
 ```
 
-Many agents read the shared project folder `.agents/skills/`. **[INSTALL.md](INSTALL.md) lists the project and global folder for every supported agent**, from AdaL to Zed, plus native installers (the Claude Code plugin marketplace, and uploading to the Claude apps), how to update and remove it, and how to check it's loaded.
+Many agents read the shared project folder `.agents/skills/`, including Amp, Cline, Codex, Cursor, Gemini CLI, GitHub Copilot, Kilo Code, OpenCode and Zed. For those, one copy in your project serves them all:
+
+```bash
+mkdir -p .agents/skills && cp -R /path/to/nestjs-battle-tested/skills/nestjs-battle-tested .agents/skills/
+```
+
+**[INSTALL.md](INSTALL.md) lists the project and global folder for every supported agent**, from AdaL to Zed, plus native installers (the Claude Code plugin marketplace, and uploading to the Claude apps), how to update and remove it, and how to check it's loaded.
 
 ## Use
 

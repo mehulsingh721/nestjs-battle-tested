@@ -27,6 +27,11 @@ cors:
 queue:
   cleanup_on_boot: true
 
+# The transactional outbox's relay (reliability.md). "off" runs this instance
+# without it (an API-only replica). Quoted: bare on/off can parse as a boolean.
+outbox:
+  relay: "on"
+
 # ── Payments ────────────────────────────────────────────────────────────────
 # `fake` (the default) needs nothing and takes no money; production refuses it.
 payments:
