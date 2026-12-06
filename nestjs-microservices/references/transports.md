@@ -53,7 +53,8 @@ const profile = await sendScoped(this.usersClient, userPatterns.getProfile, { us
 - **Reads:** a `MessageDef` on the owner that returns the contract view the caller needs (`users.getProfile`, `users.getMany` for batches). The owner answers from its cache (`getOrSet`). **Callers don't cache the answer.**
 - **Batch the N+1.** A caller that needs 50 users makes one `getMany({ ids })` call, not 50 `get` calls. The owner caches per id and fetches only the misses.
 - **Writes:** call the owner's write RPC, which writes, invalidates and returns. Or, if the change can wait or must be retried, enqueue a job on the owner's queue.
-- **Side-effect fan-out** (update analytics, notify, award points after an action) should not be a chain of synchronous RPCs in the request path. Emit an event or enqueue jobs, so a slow analytics service can't fail a user's action.
+- **Side-effect fan-out** (update analytics, notify, award points after an action) should not be a chain of synchronous RPCs in the request path. Add an outbox message in the write's transaction and let it become jobs (`reliability.md`), so a slow analytics service can't fail a user's action and a crash can't drop the follow-up.
+- **Write RPCs carry an idempotency key** in their request, and the owner enforces it with a unique constraint, because a caller retrying after a deadline can't know whether the first call committed (`reliability.md` §7).
 - **Every call has a deadline** (`sendScoped` sets one from `def.timeoutMs`), and the caller decides how to degrade when it fails: show partial data, use a default, or answer 503. A call without a deadline hangs its caller when the peer stalls.
 
 **Exceptions, decided case by case and recorded in `DECISIONS.md`:**
@@ -192,6 +193,22 @@ for (const app of messagingEnums.servers) {
   { "include": "../../../libs/contracts/proto/*.proto", "outDir": "dist/apps/orders/proto", "watchAssets": true }
 ] } }
 ```
+
+### Why every rpc carries `JsonMessage`, and when to switch
+
+This is a deliberate trade-off. Every rpc takes and returns `JsonMessage { body }`, a JSON string, and zod validates both ends. You keep **one** schema language: the same zod schema types the gateway's DTO, the RPC, the cache and the job payload, and the `.proto` files are generated from it, so they can't drift.
+
+What you give up, compared with typed protobuf messages:
+- **Typed messages for other languages.** A Go or Python service can call the rpc, but it sees a string, not generated types.
+- **Binary encoding.** Payloads are JSON text, larger and slower to encode than protobuf.
+- **Protobuf's field evolution.** Compatibility comes from the expand-then-contract rule on the zod schemas, not from field numbers.
+
+Keep `JsonMessage` while every service is TypeScript and the payloads are small (most backends). **Switch a service to hand-written `.proto` messages** when one of these becomes true, and record it in `DECISIONS.md`:
+- a service in another language must call it with real types
+- measured payload size or encoding time matters (high-throughput or bulk rpcs)
+- it's a public or partner-facing gRPC API, where the `.proto` *is* the contract
+
+To switch one service: write its `.proto` with real messages, generate TypeScript types from it (for example with `ts-proto`), and point that service's `MessageDef`s at the generated types. Keep zod at the edges that still take JSON (the gateway DTOs). The other services keep `JsonMessage`; the two styles coexist per service.
 
 Transport factories (`libs/contracts/src/transport.ts`):
 
@@ -352,7 +369,7 @@ export const redisTransport = (): RedisOptions => ({
 });
 ```
 
-- Use this only for fire-and-forget control-plane events that every replica must hear. Pub/sub has no delivery guarantee and no load balancing, so never use it for request/response.
+- Use this only for fire-and-forget control-plane events that every replica must hear. Pub/sub has no delivery guarantee and no load balancing, so never use it for request/response, or for an event that must not be lost. Those go through the outbox to a BullMQ queue (`reliability.md` §5).
 - Each event is an `EventDef`. `emitScoped(client, def, payload, onError)` parses before emitting. Every subscriber parses again with `@EventPattern(def.pattern)`.
 - An app that also listens for events is a hybrid: `app.connectMicroservice(redisTransport(), { inheritAppConfig: true })`. `inheritAppConfig` makes global pipes, guards and filters apply. Verify that with a test rather than assuming it.
 
@@ -486,6 +503,8 @@ export const queueMaintenance = (...names: string[]): Provider => ({
 - `QUEUE_CLEANUP_ON_BOOT` is a boolean in the env schema, defaulting to true, so an incident can switch it off without a deploy.
 
 **Enqueue through one door.** `QueueService.enqueue(def, payload, { idempotencyKey })` runs `def.schema.safeParse` *before* `Queue.add`, so a payload missing its scope fails at enqueue, in one place. `idempotencyKey` becomes the BullMQ `jobId`, which collapses concurrent duplicates. BullMQ refuses an id that exists in any state, so set `removeOnComplete` and `removeOnFail` with care.
+
+**Enqueueing because of a database write goes through the outbox.** `await commit(); await enqueue()` loses the job if the process dies between the two, and enqueueing first can run a job against a rolled-back row. Add the message in the transaction with `outbox.add(tx, …)`, and let an `@OnOutboxMessage` handler enqueue it with the message id as the job id (`reliability.md` §4–5).
 
 **Consume through one wrapper.**
 

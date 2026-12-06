@@ -4,6 +4,12 @@ This is the list that a production-readiness review of a real NestJS monorepo pr
 
 ## P0: before anything is reachable
 
+**Writes that can't be lost or repeated** (`reliability.md`)
+- Every write that must cause a job, event or message uses the transactional outbox (`@nestjs/outbox`): `outbox.add(tx, …)` in the same transaction, delivered to BullMQ with the message id as the job id.
+- Every route that creates, charges or starts paid work has `@Idempotent({ required: true })` (`@nestjs/idempotency`). The key travels in the RPC request, and the owner enforces it with a unique constraint.
+- The outbox and idempotency stores are durable, never in memory. Outbox migrations run at deploy, and `npx @nestjs/outbox status` runs in CI.
+- *Done when:* killing the worker between commit and enqueue still delivers the job exactly once, and a client retrying `POST /orders` with the same key gets one order and a replayed response.
+
 **Graceful shutdown**
 - `enableShutdownHooks()` on HTTP apps, and `closeOnSignal` on workers (`transports.md` §9).
 - Workers drain on `onApplicationShutdown`: they stop taking jobs and let in-flight ones finish.
@@ -59,7 +65,7 @@ This is the list that a production-readiness review of a real NestJS monorepo pr
 ## P2: running at scale
 
 - **Observability:** a request ID (`genReqId` from `x-request-id`, echoed in the response and the error body). An OpenTelemetry SDK preloaded *before* Nest (`node --require ./instrumentation`), with HTTP, pg, ioredis, Nest and BullMQ instrumentation, and trace context carried in job payloads and gRPC metadata. Trace IDs in pino logs. Metrics for route latency and error rate, queue depth, job failures, DB pool and spend. Error tracking tagged with the release. *Don't claim tracing in a spec until it exists.*
-- **Resilience:** an idempotency key on RPC writes (a create retried after a 504 makes a duplicate). A transactional outbox for write-then-enqueue paths. A circuit breaker around flaky vendors. Retries with jitter on idempotent calls only.
+- **Resilience:** a circuit breaker around flaky vendors, and retries with jitter on idempotent calls only. (The outbox and idempotency keys are P0, above.)
 - **Security:** an SSRF guard on user-supplied URLs (block private and link-local ranges *after* DNS resolution). Dependency and image scanning in CI. Postgres RLS as a second layer for raw SQL that the ORM extension can't scope. Block the cloud metadata endpoint (IMDS) for container users.
 - **Code size:** split any service past about 400 lines by responsibility. Use a nest-commander entry point for backfills, so they reuse DI and config validation.
 

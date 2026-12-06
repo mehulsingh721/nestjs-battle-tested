@@ -1,6 +1,7 @@
 # Caching reads in Redis
 
 ## Contents
+0. Decide first: four questions per read
 1. The rules
 2. When not to cache (the exceptions)
 3. The cache module and `CacheService.getOrSet`
@@ -10,9 +11,29 @@
 7. Redis hygiene
 8. Checklist
 
+## 0. Decide first: four questions per read
+
+Before you wrap a read in `getOrSet`, answer these four questions. Cache it only if all four answers are **yes**:
+
+1. **Is staleness acceptable here?** Could this read be a few seconds or minutes old without anyone acting wrongly on it? Money, stock, permissions at the moment of decision, and anything read inside a write transaction: **no**.
+2. **Will the same key be asked for again?** A lookup by id, a feed, a config: yes. Free-text search, arbitrary filters, cursor pages, one-off exports: **no**, because every combination is a new key.
+3. **Do you own the data, and can you invalidate it?** Is this service the owner, and does every write path to the data go through code that can call the invalidation helper? If another service's answer, or a table someone else writes: **no**.
+4. **Is it worth it?** Is the source slower or more loaded than a Redis round trip, and is the payload small enough to serialize cheaply? A primary-key lookup on a quiet table is often fast enough already.
+
+If any answer is no, don't cache, and leave a `// No cache: <reason>` comment (§2). If you're unsure, cache with a short TTL and explicit invalidation, and check the hit rate.
+
+**Anti-patterns:**
+- **Caching because it's a getter.** "It's a read, so it gets `getOrSet`" skips the four questions. The default only applies once they're answered.
+- **Caching a read the next line writes from.** Read-modify-write logic reads the source inside the transaction, never the cache.
+- **Caching the authorization decision itself** (`canEdit:user:doc`) without invalidating it on role change.
+- **Caching another service's RPC answer.** Only the owner can tell when it changes (rule 2).
+- **Caching search results keyed on the raw query string.** This gives near-zero hits and unbounded keys.
+- **Caching to hide a slow query.** Fix the index first; a cache in front of a missing index is a stampede waiting for a cold start.
+- **A TTL with no invalidation,** on data people expect to see change right after they edit it.
+
 ## 1. The rules
 
-1. **Every read method is cached by default.** That covers the service methods behind RPC read handlers, and any other read whose result is asked for more than once. A read that isn't cached says why in a one-line comment (§2).
+1. **Every read that passes §0 is cached, and that's the default for owner reads.** It covers the service methods behind RPC read handlers, and any other read whose result is asked for more than once. A read that isn't cached says why in a one-line comment (§2).
 2. **The owner caches; callers don't.** Only the service that owns the data caches it. A caller asks the owner over RPC (`transports.md` §1a), and the owner answers from its cache. If callers cached each other's answers, nobody could invalidate those copies, because only the owner knows when its data changes.
 3. **Use cache-aside with coalescing:** `getOrSet(key, schema, fetch, ttl)`. On a miss, concurrent requests for the same key share a single fetch, so a hot key expiring can't stampede the database.
 4. **Each entity gets one key builder.** Every key for an entity comes from one place, so the code that reads a key and the code that deletes it can't spell it differently.
@@ -22,7 +43,7 @@
 
 ## 2. When not to cache (the exceptions)
 
-Caching every read is the default, not a law. Skip the cache when serving stale data would be wrong, or when the cache can't help. Mark the method so the next reader knows it was a decision:
+These are the reads that fail §0. Mark each one so the next reader knows it was a decision:
 
 ```ts
 // No cache: balances must be exact at the moment of a trade.
