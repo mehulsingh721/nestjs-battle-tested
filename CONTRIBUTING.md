@@ -17,8 +17,8 @@ A rule without a reason doesn't belong here. Keep each reference file focused, a
 
 ## Before opening a PR
 
-- [ ] The skill folder still validates: `skills-ref validate nestjs-microservices` (the [Agent Skills reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref)). The folder name must equal `name` in `SKILL.md`.
+- [ ] The skill folder still validates: `skills-ref validate nestjs-battle-tested` (the [Agent Skills reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref)). The folder name must equal `name` in `SKILL.md`.
 - [ ] Code snippets match the current docs of the library they use, and say so where an API differs between versions.
 - [ ] Nothing names a private project, person or company.
-- [ ] If behavior changed, add or update a case in `nestjs-microservices/evals/` (one folder per case, with `prompt.md`, `case.yaml` and `graders/`). With Claude Code you can run them from the skill folder: `claude plugin eval . --allow-tools Write,Edit,Bash --scaffold`. These are real, billed model runs.
+- [ ] If behavior changed, add or update a case in `nestjs-battle-tested/evals/` (one folder per case, with `prompt.md`, `case.yaml` and `graders/`). With Claude Code you can run them from the skill folder: `claude plugin eval . --allow-tools Write,Edit,Bash --scaffold`. These are real, billed model runs.
 - [ ] Add an entry to `CHANGELOG.md`, and bump `metadata.version` in `SKILL.md` for a release.

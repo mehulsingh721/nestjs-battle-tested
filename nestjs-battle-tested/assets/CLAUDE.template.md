@@ -4,7 +4,7 @@ Root directives for <Project>. Read this first, every session.
 
 <One paragraph: what the product does and for whom.>
 
-**Engineering rules come from the `nestjs-microservices` skill**: the layout, transports, contracts, constants, TypeScript, Docker and build-less rules. Load it before writing code. This file holds only what is specific to <Project>, and wins where the two disagree.
+**Engineering rules come from the `nestjs-battle-tested` skill**: the layout, transports, contracts, constants, TypeScript, Docker and build-less rules. Load it before writing code. This file holds only what is specific to <Project>, and wins where the two disagree.
 
 ---
 
