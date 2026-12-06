@@ -1,6 +1,11 @@
 ---
 name: nestjs-microservices
-description: Opinionated house rules for NestJS microservice backends — a Nest CLI monorepo (apps/ + libs/), gRPC between apps from one zod contract registry, services fetching each other's data only by asking the owner, owner-side Redis caching of reads with invalidation and TTLs, BullMQ for durable work, Redis pub/sub for events, a constants lib, strict TypeScript, DRY with one source of truth per value, one Dockerfile + docker-compose for the stack, and production hardening. Use this whenever you start, scaffold, extend or review a NestJS project — a new app, module, controller, service, consumer, queue, job, gRPC call, DTO, env var, Dockerfile or compose service — even if the request is just "add an endpoint", "new service", "set up the backend" or "dockerize it" and never mentions the rules. Also use it when writing a new project's CLAUDE.md, so the rules don't have to be restated per project.
+description: Opinionated house rules for scalable NestJS microservice backends — a Nest CLI monorepo (apps/ + libs/), typed gRPC contracts from one zod registry, services that ask the data owner instead of reading its tables, owner-side Redis caching, BullMQ for durable work, a transactional outbox and idempotency keys for writes that must not be lost or repeated, zod-validated config.yaml, strict TypeScript, DRY, one Dockerfile for every app, and a hardened gateway. Use this whenever you start, scaffold, extend or review a NestJS project — a new app, module, controller, service, consumer, queue, job, RPC, DTO, setting, Dockerfile or compose service — even if the request is just "add an endpoint", "new service", "set up the backend" or "dockerize it" and never mentions the rules. Also use it when writing a new project's CLAUDE.md.
+license: MIT
+compatibility: Node.js 20.12+ (24 LTS recommended; process.loadEnvFile needs 20.12+), NestJS 11+, pnpm, PostgreSQL, Redis, and Docker Compose for the local stack. Written for Claude Code and other Agent Skills clients.
+metadata:
+  version: "1.2.0"
+  repository: "https://github.com/mehulsingh721/nestjs-microservices-skill"
 ---
 
 # NestJS microservices: house rules
