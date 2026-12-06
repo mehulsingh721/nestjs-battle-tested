@@ -35,7 +35,8 @@ Rules:
 name: <project>
 
 x-app-env: &app-env          # only values that differ inside the network
-  NODE_ENV: development     # DATABASE_URL is per service, below: each app gets only its own role
+  NODE_ENV: development
+  DATABASE_URL: postgresql://app:app@postgres:5432/app
   REDIS_HOST: redis
   REDIS_PORT: 6379
   GRPC_ORDERS_HOST: orders   # workers by service name; ports keep env.ts defaults
@@ -50,9 +51,7 @@ x-app: &app
 ```
 
 - **Infra services** (postgres, redis and the like) have a `healthcheck:`. Apps `depends_on` them with `condition: service_healthy`.
-- **Postgres** is one server, with one schema and one role per service (`layout.md` §8). Compose mounts `infra/postgres/init.sql` into `/docker-entrypoint-initdb.d`, which creates them the first time the data volume is empty. To re-run it after adding a service, add that service's block by hand or recreate the volume. The bootstrap superuser is for that script only; no app connects as it.
-- **Each app gets its own `DATABASE_URL`,** with its own role's credentials, in its service's `environment:` (`<<: *app-env` plus `DATABASE_URL`). Never put a shared `DATABASE_URL` in `x-app-env`.
-- **`migrate`** is a one-shot: `build: {context: ., dockerfile: Dockerfile, target: build, args: {APP: api}}`, `command: pnpm db:deploy`, `restart: 'no'`. It gets one URL per service (`DATABASE_URL_ORDERS`, …), so each service migrates as its own role. Every app waits for `service_completed_successfully`, so no app boots against an old schema.
+- **`migrate`** is a one-shot: `build: {context: ., dockerfile: Dockerfile, target: build, args: {APP: api}}`, `command: pnpm db:deploy`, `restart: 'no'`. Every app waits for `service_completed_successfully`, so no app boots against an old schema.
 - **Other one-shots** (bucket creation, seed) follow the same pattern: `restart: 'no'`, retry inside the script until the dependency answers, and apps wait for them.
 - **Ports.** The gateway is published (`'3000:3000'`). Workers publish on loopback only (`'127.0.0.1:50051:50051'`), for e2e tests and grpcurl on the host. Choose host ports that don't collide with other local stacks on the machine, and leave a comment saying which ports are taken.
 - **`stop_grace_period`** on any app whose job or call can outlast the default 10s. Make it longer than the slowest one, or a deploy kills the work and the retry pays twice.

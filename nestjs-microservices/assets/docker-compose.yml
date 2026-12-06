@@ -6,15 +6,16 @@ name: <project>
 
 # Only values that differ inside the network. Secrets come from the mounted
 # config.yaml; real env vars win over it (libs/contracts/src/env.ts).
-# DATABASE_URL is set per service below: each app gets only its own role.
 x-app-env: &app-env
   NODE_ENV: development
+  DATABASE_URL: postgresql://app:app@postgres:5432/app
   REDIS_HOST: redis
   REDIS_PORT: 6379
   # Workers' gRPC addresses, by service name. Ports keep env.ts's defaults.
   GRPC_ORDERS_HOST: orders
 
 x-app: &app
+  environment: *app-env
   volumes: ['./config.yaml:/app/config.yaml:ro']
   # The host, for dev-only services on it (Linux needs this; Docker Desktop
   # resolves the name itself).
@@ -25,20 +26,16 @@ x-app: &app
     migrate: {condition: service_completed_successfully}
 
 services:
-  # One server, one schema and one role per service (references/layout.md §8).
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: admin # bootstrap only; no app connects as it
-      POSTGRES_PASSWORD: admin
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
       POSTGRES_DB: app
     ports: ['5432:5432'] # change if another local stack holds it
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-      # Runs once, on an empty volume: creates each service's role and schema.
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U admin -d app']
+      test: ['CMD-SHELL', 'pg_isready -U app']
       interval: 5s
       retries: 10
 
@@ -50,38 +47,27 @@ services:
       interval: 5s
       retries: 10
 
-  # Runs once and exits. The `build` stage carries the Prisma CLI and every
-  # service's schema, so it's reused rather than given an image of its own.
-  # Each service migrates as its own role, so it owns the tables it creates.
+  # Runs once and exits. The `build` stage carries the Prisma CLI and the
+  # schema, so it's reused rather than given an image of its own.
   migrate:
     build: {context: ., target: build, args: {APP: api}}
     command: pnpm db:deploy
-    environment:
-      <<: *app-env
-      DATABASE_URL_API: postgresql://api:api@postgres:5432/app
-      DATABASE_URL_ORDERS: postgresql://orders:orders@postgres:5432/app
+    environment: *app-env
     volumes: ['./config.yaml:/app/config.yaml:ro']
     restart: 'no'
     depends_on:
       postgres: {condition: service_healthy}
 
-  # The HTTP gateway: the only app published beyond loopback. Its schema holds
-  # auth and sessions.
+  # The HTTP gateway: the only app published beyond loopback.
   api:
     <<: *app
     build: {context: ., args: {APP: api}}
-    environment:
-      <<: *app-env
-      DATABASE_URL: postgresql://api:api@postgres:5432/app
     ports: ['3000:3000']
 
   # A worker: gRPC on loopback only, for e2e and grpcurl on the host.
   orders:
     <<: *app
     build: {context: ., args: {APP: orders}}
-    environment:
-      <<: *app-env
-      DATABASE_URL: postgresql://orders:orders@postgres:5432/app
     ports: ['127.0.0.1:50051:50051']
     # Longer than its slowest job, or a stop kills the work and the retry repeats it.
     stop_grace_period: 2m

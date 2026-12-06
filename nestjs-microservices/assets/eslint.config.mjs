@@ -30,7 +30,7 @@ function vendorBans(allowed = []) {
 }
 
 export default tseslint.config(
-  { ignores: ['eslint.config.mjs', 'apps/*/src/generated/**', 'dist/**'] },
+  { ignores: ['eslint.config.mjs', 'libs/db/src/generated/**', 'dist/**'] },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   eslintPluginPrettierRecommended,

@@ -1,6 +1,6 @@
 ---
 name: nestjs-microservices
-description: Opinionated house rules for scalable NestJS microservice backends — a Nest CLI modular monorepo (apps/ + libs/) with a database schema per service, typed gRPC contracts from one zod registry, services that ask the data owner instead of reading its tables, owner-side Redis caching, BullMQ for durable work, a transactional outbox and idempotency keys for writes that must not be lost or repeated, zod-validated config.yaml, strict TypeScript, DRY, one Dockerfile for every app, and a hardened gateway. Use this whenever you start, scaffold, extend or review a NestJS project — a new app, module, controller, service, consumer, queue, job, RPC, DTO, setting, Dockerfile or compose service — even if the request is just "add an endpoint", "new service", "set up the backend" or "dockerize it" and never mentions the rules. Also use it when writing a new project's CLAUDE.md.
+description: Opinionated house rules for scalable NestJS microservice backends — a Nest CLI monorepo (apps/ + libs/), typed gRPC contracts from one zod registry, services that ask the data owner instead of reading its tables, owner-side Redis caching, BullMQ for durable work, a transactional outbox and idempotency keys for writes that must not be lost or repeated, zod-validated config.yaml, strict TypeScript, DRY, one Dockerfile for every app, and a hardened gateway. Use this whenever you start, scaffold, extend or review a NestJS project — a new app, module, controller, service, consumer, queue, job, RPC, DTO, setting, Dockerfile or compose service — even if the request is just "add an endpoint", "new service", "set up the backend" or "dockerize it" and never mentions the rules. Also use it when writing a new project's CLAUDE.md.
 license: MIT
 compatibility: Node.js 20.12+ (24 LTS recommended; process.loadEnvFile needs 20.12+), NestJS 11+, pnpm, PostgreSQL, Redis, and Docker Compose for the local stack. Written for Claude Code and other Agent Skills clients.
 metadata:
@@ -30,7 +30,7 @@ Read only what the task needs:
 | Going to production, or a hardening review | `references/production.md` |
 | Writing the project's `CLAUDE.md` | `assets/CLAUDE.template.md` |
 
-`assets/` holds files to copy and fill in: `Dockerfile`, `docker-compose.yml`, `postgres-init.sql`, `dockerignore`, `gitignore`, `config.example.yaml`, `eslint.config.mjs`, `tsconfig.json`, `CLAUDE.template.md`.
+`assets/` holds files to copy and fill in: `Dockerfile`, `docker-compose.yml`, `dockerignore`, `gitignore`, `config.example.yaml`, `eslint.config.mjs`, `tsconfig.json`, `CLAUDE.template.md`.
 
 ## Before you write code
 
@@ -48,7 +48,6 @@ Each rule has a reason. When a case falls outside the rule, the reason decides i
 - The root of `apps/<app>/src` *is* the domain: `main.ts`, `<app>.module.ts`, `<app>.controller.ts`, `<app>.service.ts`. Sub-domains are folders holding the same trio. There's no `<app>-app.module.ts` with the domain in a subfolder.
 - A class file holds only its class. Its module-level functions go in `<name>.helper.ts` beside it, and its error classes in `<name>.errors.ts`. A BullMQ worker is `<feature>.consumer.ts` beside the service it serves.
 - One HTTP gateway (`api`) owns auth, sessions, DTO validation and webhooks. Worker apps have no HTTP server (a webhook receiver is the exception). `api` has one folder per app it forwards to.
-- **It's a modular monorepo with RPC boundaries, and a schema per service** (`references/layout.md` §8). There's one Postgres server, but each service has its own schema, role, Prisma schema, migrations and `DATABASE_URL`, with no grants on other schemas and no foreign keys across them. Moving a service onto its own database later is then a dump, a restore and a URL change. Do it when load, compliance, datastore type or team ownership call for it. A throwaway prototype may share one schema, recorded in `DECISIONS.md` with the trigger to split. This is the schema-per-service option of the Database per Service pattern (microservices.io), not a NestJS rule.
 
 **The gateway** (`references/gateway.md`)
 - It mounts things in `main.ts` in a fixed order: `trust proxy` scoped to real proxies, `helmet`, CORS origins from validated env (never `'*'` with credentials), raw-body routes before `json()` with explicit limits, then the Redis socket.io adapter. Global guards, pipes, filters and interceptors are `APP_*` providers.
@@ -144,7 +143,6 @@ Use this list when reviewing a diff or finishing a feature:
 - [ ] No new module-level `const` outside the constants lib, and no unnamed numbers
 - [ ] zod at every boundary, contract types returned, and lenient JSON parses use `.catch()` per field
 - [ ] Contract changes are additive (expand, then contract)
-- [ ] New tables go in the owning service's own schema and Prisma schema; there are no foreign keys or queries across schemas
 - [ ] Multi-tenant: scope enforced on the new path, with no unscoped query
 - [ ] Vendor SDK imported only in its adapter
 - [ ] New settings are declared in the env schema and `config.example.yaml`; there are no `process.env` reads elsewhere and no defaults at the read site; production rules are added where needed

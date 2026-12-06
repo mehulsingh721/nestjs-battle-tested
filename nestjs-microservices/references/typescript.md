@@ -112,7 +112,7 @@ Each item is a question to answer *before* writing the code. If you can't answer
 - A simplification with a known ceiling (a missing lock, an O(n²) scan, an unbounded batch, an in-memory rate limit) carries a `// LIMIT:` comment naming the ceiling *and* the trigger that should lift it, for example `// LIMIT: in-memory, so wrong past one replica; move to Redis storage before scaling out.` An unlabelled shortcut looks exactly like a bug.
 
 **Data and deploys**
-- Migrations are expand-then-contract. Each service migrates its own schema (`layout.md` §8), but its replicas roll one at a time, so the code must tolerate both shapes mid-deploy. The same goes for the RPC and event contracts between services.
+- Migrations are expand-then-contract. All apps share one schema and roll independently, so every app must tolerate both shapes mid-deploy.
 - When you change a Prisma model, update the spec doc that governs it in the same commit.
 - Versioned, never mutated: an artifact other things reference (a published config, a generated report) gets a new version, and the references point to the version they were built from.
 

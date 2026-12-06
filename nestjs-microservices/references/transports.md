@@ -60,7 +60,7 @@ const profile = await sendScoped(this.usersClient, userPatterns.getProfile, { us
 - **Reporting and analytics** that join across domains at volume may read a **read-only replica or a reporting view**, never the primary tables, and never with writes. Better still, build a read model: the reporting service keeps its own copy, fed by the owners' events.
 - **Hot-path latency.** When a per-request RPC is measurably too slow, keep a local read model fed by the owner's events, with a known staleness bound. Don't read the owner's tables.
 - **Migrations and backfills** run by an operator may touch several domains' tables in one script, with each owner's invalidation run afterwards.
-- **The database enforces it.** Each service has its own Postgres schema and role, with no grants on other schemas (`layout.md` §8), so a direct query against another service's tables fails with a permission error instead of quietly working. Under the shared-schema exception, enforce it with a lint rule banning `prisma.<otherModel>` outside the owning app.
+- A shared Prisma schema makes direct access *possible*, and that's exactly why the rule needs stating. If you want it enforced, give each app a database role that can only write its own tables, or use a lint rule that bans `prisma.<otherModel>` outside the owning app.
 
 ## 2. The contract registry
 
