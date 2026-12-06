@@ -21,10 +21,11 @@ Read only what the task needs:
 | A read method, a write that changes cached data, or anything in Redis | `references/caching.md` |
 | Constants, types, naming, lint, DRY, comments | `references/typescript.md` |
 | Dockerfile, compose, images, migrations | `references/docker.md` |
+| A setting, an env var, `config.yaml`, secrets | `references/config.md` |
 | Going to production, or a hardening review | `references/production.md` |
 | Writing the project's `CLAUDE.md` | `assets/CLAUDE.template.md` |
 
-`assets/` holds files to copy and fill in: `Dockerfile`, `docker-compose.yml`, `dockerignore`, `eslint.config.mjs`, `tsconfig.json`, `CLAUDE.template.md`.
+`assets/` holds files to copy and fill in: `Dockerfile`, `docker-compose.yml`, `dockerignore`, `gitignore`, `config.example.yaml`, `eslint.config.mjs`, `tsconfig.json`, `CLAUDE.template.md`.
 
 ## Before you write code
 
@@ -89,6 +90,12 @@ Each rule has a reason. When a case falls outside the rule, the reason decides i
 - `api` signs a short-lived envelope with the scope. Workers verify it and never trust a scope in the body.
 - No default tenant, no fallback tenant and no unscoped query. A guard has exactly one copy, on the thing it guards.
 
+**Configuration** (`references/config.md`)
+- One zod schema in `libs/contracts/src/env.ts` is the only list of settings: each key's type, default and a doc comment. Nothing reads `process.env` outside it. Classes use `ConfigService<Env, true>`, and only `main.ts` and transport factories call `env()`.
+- Locally, settings live in a gitignored `config.yaml`, with a committed `config.example.yaml` documenting every key. The YAML is merged into `process.env` before the parse. Nesting is only a prefix (`redis: {port: 6380}` sets `REDIS_PORT`), lists join with commas, and an empty value means unset. **Real env vars always win**, so containers and CI need no file.
+- Fail at boot: a malformed file, or a missing or invalid key, stops startup with every problem listed. The result is parsed once and frozen.
+- Production is stricter: the schema refuses dev-only values (fake providers, local storage, loopback URLs, empty CORS) and requires what production needs. Secrets that protect user data come from a secret manager and are refused as env vars in production.
+
 **Lifecycle**
 - `app.enableShutdownHooks()` on HTTP apps. Workers use a `closeOnSignal(app)` that closes the gRPC server first, so in-flight calls finish before the DB disconnects.
 - Use `bufferLogs: true` plus `app.useLogger(app.get(Logger))` (nestjs-pino), or the first boot lines skip redaction.
@@ -133,5 +140,6 @@ Use this list when reviewing a diff or finishing a feature:
 - [ ] Contract changes are additive (expand, then contract)
 - [ ] Multi-tenant: scope enforced on the new path, with no unscoped query
 - [ ] Vendor SDK imported only in its adapter
+- [ ] New settings are declared in the env schema and `config.example.yaml`; there are no `process.env` reads elsewhere and no defaults at the read site; production rules are added where needed
 - [ ] Shutdown, logging and health are wired for any new app, and it has a Dockerfile target and a compose service
 - [ ] Every shortcut has a `// LIMIT:` comment, and every comment is 8 lines or fewer and says why

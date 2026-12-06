@@ -55,6 +55,15 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-argument': 'warn',
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
       'no-restricted-imports': vendorBans(),
+      // The env schema is the only list of settings (references/config.md).
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'process',
+          property: 'env',
+          message: 'Read settings through ConfigService, or env() from @scope/contracts where DI does not reach.',
+        },
+      ],
     },
   },
   // Each vendor's adapter may import its own SDK, and no other.
@@ -62,6 +71,11 @@ export default tseslint.config(
     files: ban.allowIn,
     rules: { 'no-restricted-imports': vendorBans([ban]) },
   })),
+  {
+    // The loader reads and fills process.env; specs set it before resetEnvCache().
+    files: ['libs/contracts/src/env.ts', '**/*.spec.ts'],
+    rules: { 'no-restricted-properties': 'off' },
+  },
   {
     // camelCase values, PascalCase types, no SCREAMING_CASE (constants live in
     // @scope/constants), no I-prefix. Nest decorator factories are PascalCase.

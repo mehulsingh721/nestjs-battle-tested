@@ -1,0 +1,34 @@
+# Copy to config.yaml (gitignored) and fill in your values.
+#
+# A group is just a prefix: `redis: {port: 6380}` sets REDIS_PORT. Flat
+# `KEY: value` lines work too. Every key, its type and its default are declared
+# in one place, libs/contracts/src/env.ts. Real environment variables always
+# win over this file, and an empty value means "unset".
+
+node_env: development
+port: 3000
+
+database:
+  url: postgresql://app:app@localhost:5432/app
+redis:
+  host: localhost
+  port: 6379
+
+# Where each worker answers gRPC; the gateway dials these.
+grpc:
+  orders: {host: localhost, port: 50051}
+
+# The frontend origins allowed by CORS. Production refuses an empty list.
+cors:
+  origins:
+    - http://localhost:5173
+
+# Trims old finished jobs when an app starts (transports.md §8).
+queue:
+  cleanup_on_boot: true
+
+# ── Payments ────────────────────────────────────────────────────────────────
+# `fake` (the default) needs nothing and takes no money; production refuses it.
+payments:
+  provider: fake
+  # api_key:

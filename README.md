@@ -38,6 +38,8 @@ references/
   transports.md             gRPC contract registry, request/response between services,
                             Redis events, BullMQ jobs and retention, shutdown and health
   caching.md                Owner-side read caching: getOrSet, keys, invalidation, TTLs, exceptions
+  config.md                 config.yaml + one zod env schema: real env vars win, fail at boot,
+                            stricter production checks, secrets from a secret manager
   gateway.md                main.ts order, helmet/CORS/proxy, timeouts, rate limiting, websockets
   typescript.md             Constants, types, style, DRY, build-less rules, comments
   docker.md                 Dockerfile and compose rules
@@ -46,6 +48,8 @@ assets/
   Dockerfile                One file for every app (ARG APP)
   docker-compose.yml        Infra with healthchecks, migrate one-shot, loopback-only workers
   dockerignore              Keeps secrets and build output out of images
+  gitignore                 Keeps config.yaml and .env out of git
+  config.example.yaml       The committed template for your local config.yaml
   eslint.config.mjs         Strict typed rules, naming, vendor-SDK import bans
   tsconfig.json             strict + noUncheckedIndexedAccess + noImplicitOverride
   CLAUDE.template.md        A project CLAUDE.md that keeps only project-specific rules
