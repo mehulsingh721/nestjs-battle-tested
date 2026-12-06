@@ -1,6 +1,6 @@
 {
   "name": "nestjs-battle-tested",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Battle-tested rules for scalable NestJS microservices: typed gRPC contracts, owner-side Redis caching, BullMQ jobs, a transactional outbox, idempotency keys, Docker and a hardened gateway.",
   "author": {
     "name": "Mehul Singh",

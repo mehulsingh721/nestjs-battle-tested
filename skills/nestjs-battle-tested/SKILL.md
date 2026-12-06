@@ -4,7 +4,7 @@ description: Opinionated house rules for scalable NestJS microservice backends â
 license: MIT
 compatibility: Node.js 20.12+ (24 LTS recommended; process.loadEnvFile needs 20.12+), NestJS 11+, pnpm, PostgreSQL, Redis, and Docker Compose for the local stack. Works in any agent that supports Agent Skills.
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   repository: "https://github.com/mehulsingh721/nestjs-battle-tested"
 ---
 

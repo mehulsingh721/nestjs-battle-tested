@@ -2,7 +2,7 @@
 
 All notable changes to the `nestjs-battle-tested` skill. Versions match `metadata.version` in `skills/nestjs-battle-tested/SKILL.md`, `version` in `.claude-plugin/plugin.json`, and the GitHub releases.
 
-## Unreleased
+## 1.2.1 (2026-12-06)
 
 - `reliability.md`: `@nestjs/idempotency` ships no Redis or Postgres store, only the `IdempotencyStore` contract, so you write the store; a Redis store needs its own key prefix and `noeviction`. The outbox example injects `ConfigService` like the other modules, and `db:deploy` runs the outbox migration too.
 - `config.example.yaml` declares the outbox relay; the compose `migrate` step notes the outbox migration.
