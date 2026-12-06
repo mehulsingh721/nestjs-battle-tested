@@ -102,6 +102,7 @@ const base = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
+    /** This service's own role and schema (layout.md §8): every app has a different value. */
     DATABASE_URL: z.string().min(1),
     REDIS_HOST: z.string().min(1).default('localhost'),
     REDIS_PORT: z.coerce.number().int().positive().default(6379),
