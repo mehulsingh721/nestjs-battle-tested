@@ -1,6 +1,11 @@
 ---
 name: nestjs-microservices
-description: Opinionated house rules for NestJS microservice backends — a Nest CLI monorepo (apps/ + libs/), gRPC between apps from one zod contract registry, services fetching each other's data only by asking the owner, owner-side Redis caching of reads with invalidation and TTLs, BullMQ for durable work, Redis pub/sub for events, a constants lib, strict TypeScript, DRY with one source of truth per value, one Dockerfile + docker-compose for the stack, and production hardening. Use this whenever you start, scaffold, extend or review a NestJS project — a new app, module, controller, service, consumer, queue, job, gRPC call, DTO, env var, Dockerfile or compose service — even if the request is just "add an endpoint", "new service", "set up the backend" or "dockerize it" and never mentions the rules. Also use it when writing a new project's CLAUDE.md, so the rules don't have to be restated per project.
+description: Opinionated house rules for scalable NestJS microservice backends — a Nest CLI monorepo (apps/ + libs/), typed gRPC contracts from one zod registry, services that ask the data owner instead of reading its tables, owner-side Redis caching, BullMQ for durable work, a transactional outbox and idempotency keys for writes that must not be lost or repeated, zod-validated config.yaml, strict TypeScript, DRY, one Dockerfile for every app, and a hardened gateway. Use this whenever you start, scaffold, extend or review a NestJS project — a new app, module, controller, service, consumer, queue, job, RPC, DTO, setting, Dockerfile or compose service — even if the request is just "add an endpoint", "new service", "set up the backend" or "dockerize it" and never mentions the rules. Also use it when writing a new project's CLAUDE.md.
+license: MIT
+compatibility: Node.js 20.12+ (24 LTS recommended; process.loadEnvFile needs 20.12+), NestJS 11+, pnpm, PostgreSQL, Redis, and Docker Compose for the local stack. Written for Claude Code and other Agent Skills clients.
+metadata:
+  version: "1.2.0"
+  repository: "https://github.com/mehulsingh721/nestjs-microservices-skill"
 ---
 
 # NestJS microservices: house rules
@@ -19,10 +24,12 @@ Read only what the task needs:
 | A route, RPC, event, queue or job | `references/transports.md` |
 | The gateway: `main.ts`, CORS, helmet, timeouts, rate limits, websockets | `references/gateway.md` |
 | A read method, a write that changes cached data, or anything in Redis | `references/caching.md` |
+| A write that must trigger a job or event, a retry-safe create or charge | `references/reliability.md` |
 | Constants, types, naming, lint, DRY, comments | `references/typescript.md` |
 | Dockerfile, compose, images, migrations | `references/docker.md` |
 | A setting, an env var, `config.yaml`, secrets | `references/config.md` |
 | Going to production, or a hardening review | `references/production.md` |
+| Checking a scaffold, or seeing where a rule lands as a file | `references/examples.md` |
 | Writing the project's `CLAUDE.md` | `assets/CLAUDE.template.md` |
 
 `assets/` holds files to copy and fill in: `Dockerfile`, `docker-compose.yml`, `dockerignore`, `gitignore`, `config.example.yaml`, `eslint.config.mjs`, `tsconfig.json`, `CLAUDE.template.md`.
@@ -60,8 +67,13 @@ Each rule has a reason. When a case falls outside the rule, the reason decides i
 - Jobs are idempotent, because retries are certain. Every job has a `defineJob` with a zod schema. The payload is parsed at enqueue (bad payloads never reach Redis) and again at execution (operators and old deploys enqueue too).
 - Cost recording, auth, tenancy and entitlements are shared libs, never a network hop. A network hop can fail open.
 
+**Reliability: the outbox and idempotency keys** (`references/reliability.md`)
+- **A database write that must cause a job, event or message uses the transactional outbox** (`@nestjs/outbox`). Add the message with `outbox.add(tx, …)` in the same transaction, call `notify()` after commit, and let an `@OnOutboxMessage` handler enqueue the BullMQ job with the message id as the job id. Never `commit(); enqueue()`: a crash between the two loses the work. Delivery is at least once, so every consumer is idempotent (inbox, job id, or a unique key).
+- **Every request that creates, charges or starts paid work carries an idempotency key.** At the gateway, use `@Idempotent({ required: true })` (`@nestjs/idempotency`): the first request runs, retries replay its response, a request still in flight gets 409, and a reused key with a different body gets 422. The key also travels in the RPC request, and the owner enforces it with a unique constraint, because a caller retrying after a deadline can't know whether the first call committed.
+- Redis pub/sub is for signals that are fine to miss. Anything that must not be lost goes through the outbox to a queue or a durable broker. Exceptions (regenerable messages, reconciled work) are recorded.
+
 **Caching** (`references/caching.md`)
-- **Every read method is cached by default, in the service that owns the data.** Callers never cache another service's answers, because only the owner knows when its data changes. Skip the cache when stale data would be wrong or the cache can't help: money and balances, reads inside a write transaction, authorization at the moment of decision, open-ended search, data that changes faster than any TTL, one-off admin reads. Mark each one with `// No cache: <reason>`.
+- **Decide before caching; caching is the default only once you've decided.** Cache a read only if all four hold: staleness is acceptable, the same key will be asked for again, this service owns the data and every write to it can invalidate, and the source is slower than Redis. Otherwise, leave a `// No cache: <reason>` comment. That covers money and stock, reads inside a write transaction, authorization at the moment of decision, open-ended search, data that changes faster than any TTL, and one-off admin reads. Never cache *because* it's a getter, never cache another service's answer, and never put a cache in front of a missing index. Only the owner caches, because only the owner knows when its data changes.
 - Use `CacheService.getOrSet(key, schema, fetch, ttl)`: cache-aside, with concurrent misses coalesced into one fetch, and the value parsed with the contract's zod schema on the way out (JSON turns dates into strings, and old deploys cache old shapes). A cache failure falls through to the source and never fails the read.
 - Each entity gets one key builder, with the prefix and a version segment in constants, and one invalidation helper that deletes every key derived from it (by id, by other lookups, the lists it's in). Every write path calls that helper *after* commit, for both the old and the new key values.
 - Every key has a TTL: a named constant chosen by how stale the read may be, with a default when none is passed. Keep cache keys apart from BullMQ's, and never use `KEYS`, `FLUSHDB` or pattern deletes.
@@ -130,8 +142,10 @@ Use this list when reviewing a diff or finishing a feature:
 - [ ] Generated with the Nest CLI, placed by the layout rules, and helpers and errors in their own files
 - [ ] Every new RPC is a `MessageDef`, the protos are re-synced, and the handler uses `@Handles` + `answer()`
 - [ ] Another service's data is fetched from its owner over RPC (batched, with a deadline), never from its tables; any exception is recorded
-- [ ] New read methods are cached in the owner through `getOrSet` (or carry `// No cache: <reason>`); writes call the entity's invalidation helper after commit; every key has a named TTL
+- [ ] Each new read method passed the four caching questions: it's cached in the owner through `getOrSet`, or it carries `// No cache: <reason>`; writes call the entity's invalidation helper after commit; every key has a named TTL
 - [ ] Anything that spends money or must survive a restart is a job: `defineJob`, idempotent, scope in the payload
+- [ ] A write that triggers a job or event adds it with `outbox.add(tx, …)` in the same transaction; no `commit(); enqueue()`
+- [ ] Create, charge and paid-work routes use `@Idempotent({ required: true })`; the key is in the RPC request and enforced by a unique constraint
 - [ ] Queues get the shared retention defaults, the consuming app registers `queueMaintenance(...)`, and failure handling waits for the final attempt
 - [ ] Gateway routes: a timeout set (`@SetTimeout` when the default is wrong), a throttle preset on auth and write routes, and any trusted-client exemption opted in per route
 - [ ] DRY: no value, schema, mapping or guard written twice; derived values computed from their source; no logic pasted between apps

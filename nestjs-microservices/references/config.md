@@ -111,6 +111,8 @@ const base = z
     /** Comma-separated in env; a YAML list in config.yaml. */
     CORS_ORIGINS: z.string().default('').transform((s) => s.split(',').map((o) => o.trim()).filter(Boolean)),
     QUEUE_CLEANUP_ON_BOOT: z.stringbool().default(true),
+    /** 'off' runs this replica without the outbox relay (reliability.md §8). */
+    OUTBOX_RELAY: z.enum(['on', 'off']).default('on'),
     PAYMENTS_PROVIDER: z.enum(['fake', 'stripe']).default('fake'),
     PAYMENTS_API_KEY: z.string().min(1).optional(),
   });

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: scaffold-gateway-and-worker
+expected_outcome: |
+  A Nest CLI monorepo with apps/api and apps/orders, shared libs for constants and contracts, a typed
+  gRPC contract for creating and getting orders validated with zod at both ends, config through a zod
+  env schema with config.example.yaml, and one Dockerfile plus a compose file. Docker is not run.

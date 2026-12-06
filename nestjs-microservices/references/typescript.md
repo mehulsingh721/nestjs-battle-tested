@@ -119,7 +119,7 @@ Each item is a question to answer *before* writing the code. If you can't answer
 **Refactors**
 - A refactor is verified by the tests not changing. If a cleanup needs assertions edited to stay green, it changed behaviour. Stop and say so.
 
-## 5. Comments
+## 6. Comments
 
 - **Eight lines is the ceiling for one comment block**, delimiters included. Anything longer is a decision: put it in `DECISIONS.md` or the spec, and leave one line in the code pointing there.
 - **Comment the why, never the what.** The constraint that isn't obvious, the alternative you rejected, the failure you're preventing, the thing that looks wrong but isn't.
