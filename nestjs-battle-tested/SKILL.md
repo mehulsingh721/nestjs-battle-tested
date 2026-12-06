@@ -5,7 +5,7 @@ license: MIT
 compatibility: Node.js 20.12+ (24 LTS recommended; process.loadEnvFile needs 20.12+), NestJS 11+, pnpm, PostgreSQL, Redis, and Docker Compose for the local stack. Written for Claude Code and other Agent Skills clients.
 metadata:
   version: "1.2.0"
-  repository: "https://github.com/mehulsingh721/nestjs-microservices-skill"
+  repository: "https://github.com/mehulsingh721/nestjs-battle-tested"
 ---
 
 # Battle-tested NestJS microservices: house rules

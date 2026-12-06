@@ -6,7 +6,7 @@ All notable changes to the `nestjs-battle-tested` skill. Versions match `metadat
 
 Fixes from a public-share audit of v1.1.0.
 
-**Renamed** from `nestjs-microservices` to **`nestjs-battle-tested`**. The skill name, its folder and the `/nestjs-battle-tested` command all change; the repo URL doesn't.
+**Renamed** from `nestjs-microservices` to **`nestjs-battle-tested`**. The skill name, its folder, the `/nestjs-battle-tested` command and the repo (now `github.com/mehulsingh721/nestjs-battle-tested`) all change. The old repo URL redirects.
 
 **Packaging**
 - The skill now lives in `nestjs-battle-tested/`, so its folder matches its `name`, as the Agent Skills spec requires. Repo files (README, LICENSE, this changelog) stay at the root. **Install paths changed:** see the README.

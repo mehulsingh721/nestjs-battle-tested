@@ -69,31 +69,31 @@ The agent reads `SKILL.md` when the skill triggers, and opens a reference only w
 
 ## Install
 
-The skill is the `nestjs-battle-tested/` folder. Copy it into your tool's skills directory; the folder name must stay `nestjs-battle-tested`.
+The skill is the `nestjs-battle-tested/` folder *inside* the repo. Copy that folder into your tool's skills directory; its name must stay `nestjs-battle-tested`. (After cloning, the path is `nestjs-battle-tested/nestjs-battle-tested`: the repo, then the skill inside it.)
 
 ```bash
-git clone https://github.com/mehulsingh721/nestjs-microservices-skill
+git clone https://github.com/mehulsingh721/nestjs-battle-tested
 ```
 
 **Claude Code: every project on this machine**
 ```bash
-mkdir -p ~/.claude/skills && cp -R nestjs-microservices-skill/nestjs-battle-tested ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -R nestjs-battle-tested/nestjs-battle-tested ~/.claude/skills/
 ```
 
 **Claude Code: one project, shared with your team** (commit it)
 ```bash
-mkdir -p .claude/skills && cp -R /path/to/nestjs-microservices-skill/nestjs-battle-tested .claude/skills/
+mkdir -p .claude/skills && cp -R /path/to/nestjs-battle-tested/nestjs-battle-tested .claude/skills/
 ```
 
 **Cursor and other Agent Skills tools:** copy the same folder into that tool's skills directory, at the project or user level. For Cursor that's a `skills` folder under `.cursor/` in the project or in your home folder, and some tools share an `.agents/skills/` folder. Check your tool's docs for the exact path your version reads.
 
-**Claude.ai / Claude desktop:** download `nestjs-battle-tested.skill` from the [latest release](https://github.com/mehulsingh721/nestjs-microservices-skill/releases/latest), then upload it under *Settings → Capabilities → Skills*.
+**Claude.ai / Claude desktop:** download `nestjs-battle-tested.skill` from the [latest release](https://github.com/mehulsingh721/nestjs-battle-tested/releases/latest), then upload it under *Settings → Capabilities → Skills*.
 
-**Update:** run `git -C nestjs-microservices-skill pull`, then copy the folder again. See [CHANGELOG.md](CHANGELOG.md) for what changed.
+**Update:** run `git -C nestjs-battle-tested pull`, then copy the folder again. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 **Validate** (optional), with the [Agent Skills reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref):
 ```bash
-skills-ref validate nestjs-microservices-skill/nestjs-battle-tested
+skills-ref validate nestjs-battle-tested/nestjs-battle-tested
 ```
 
 ## Use
