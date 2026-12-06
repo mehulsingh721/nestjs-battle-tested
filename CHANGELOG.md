@@ -1,13 +1,15 @@
 # Changelog
 
-All notable changes to the `nestjs-microservices` skill. Versions match `metadata.version` in `nestjs-microservices/SKILL.md` and the GitHub releases.
+All notable changes to the `nestjs-battle-tested` skill. Versions match `metadata.version` in `nestjs-battle-tested/SKILL.md` and the GitHub releases.
 
 ## 1.2.0 (unreleased)
 
 Fixes from a public-share audit of v1.1.0.
 
+**Renamed** from `nestjs-microservices` to **`nestjs-battle-tested`**. The skill name, its folder, the `/nestjs-battle-tested` command and the repo (now `github.com/mehulsingh721/nestjs-battle-tested`) all change. The old repo URL redirects.
+
 **Packaging**
-- The skill now lives in `nestjs-microservices/`, so its folder matches its `name`, as the Agent Skills spec requires. Repo files (README, LICENSE, this changelog) stay at the root. **Install paths changed:** see the README.
+- The skill now lives in `nestjs-battle-tested/`, so its folder matches its `name`, as the Agent Skills spec requires. Repo files (README, LICENSE, this changelog) stay at the root. **Install paths changed:** see the README.
 - `SKILL.md` frontmatter gains `license`, `compatibility` (Node.js 20.12+, NestJS 11+) and `metadata.version`.
 
 **New guidance**

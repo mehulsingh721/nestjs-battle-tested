@@ -1,6 +1,8 @@
-# nestjs-microservices — an Agent Skill for scalable NestJS backends
+# nestjs-battle-tested
 
-House rules from a production NestJS monorepo, packaged as an [Agent Skill](https://agentskills.io): typed gRPC contracts from one zod registry, owner-side Redis caching, BullMQ for anything that costs money or must survive a restart, a transactional outbox and idempotency keys for writes that must not be lost or repeated, and a gateway that fails closed. Your coding agent stops reinventing the backend in every project.
+**Battle-tested rules for scalable NestJS microservices, as an Agent Skill.** Every rule here survived production: each one exists because something broke without it.
+
+House rules from a production NestJS monorepo, packaged as an [Agent Skill](https://agentskills.io) for Claude Code, Cursor and other agents: typed gRPC contracts from one zod registry, owner-side Redis caching, BullMQ for anything that costs money or must survive a restart, a transactional outbox and idempotency keys for writes that must not be lost or repeated, and a gateway that fails closed. Your coding agent stops reinventing the backend in every project.
 
 Write the rules down once, and stop repeating them in every project's prompt.
 
@@ -41,7 +43,7 @@ Every rule comes with its *reason*, so the agent can tell when a case falls outs
 ## What's inside
 
 ```
-nestjs-microservices/            ← the skill: this folder is what you install
+nestjs-battle-tested/            ← the skill: this folder is what you install
   SKILL.md                       The rules in brief, working habits, review checklist
   references/
     layout.md                    Monorepo shape, scaffolding, adding apps and libs, file naming
@@ -67,31 +69,31 @@ The agent reads `SKILL.md` when the skill triggers, and opens a reference only w
 
 ## Install
 
-The skill is the `nestjs-microservices/` folder. Copy it into your tool's skills directory; the folder name must stay `nestjs-microservices`.
+The skill is the `nestjs-battle-tested/` folder *inside* the repo. Copy that folder into your tool's skills directory; its name must stay `nestjs-battle-tested`. (After cloning, the path is `nestjs-battle-tested/nestjs-battle-tested`: the repo, then the skill inside it.)
 
 ```bash
-git clone https://github.com/mehulsingh721/nestjs-microservices-skill
+git clone https://github.com/mehulsingh721/nestjs-battle-tested
 ```
 
 **Claude Code: every project on this machine**
 ```bash
-mkdir -p ~/.claude/skills && cp -R nestjs-microservices-skill/nestjs-microservices ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -R nestjs-battle-tested/nestjs-battle-tested ~/.claude/skills/
 ```
 
 **Claude Code: one project, shared with your team** (commit it)
 ```bash
-mkdir -p .claude/skills && cp -R /path/to/nestjs-microservices-skill/nestjs-microservices .claude/skills/
+mkdir -p .claude/skills && cp -R /path/to/nestjs-battle-tested/nestjs-battle-tested .claude/skills/
 ```
 
 **Cursor and other Agent Skills tools:** copy the same folder into that tool's skills directory, at the project or user level. For Cursor that's a `skills` folder under `.cursor/` in the project or in your home folder, and some tools share an `.agents/skills/` folder. Check your tool's docs for the exact path your version reads.
 
-**Claude.ai / Claude desktop:** download `nestjs-microservices.skill` from the [latest release](https://github.com/mehulsingh721/nestjs-microservices-skill/releases/latest), then upload it under *Settings → Capabilities → Skills*.
+**Claude.ai / Claude desktop:** download `nestjs-battle-tested.skill` from the [latest release](https://github.com/mehulsingh721/nestjs-battle-tested/releases/latest), then upload it under *Settings → Capabilities → Skills*.
 
-**Update:** run `git -C nestjs-microservices-skill pull`, then copy the folder again. See [CHANGELOG.md](CHANGELOG.md) for what changed.
+**Update:** run `git -C nestjs-battle-tested pull`, then copy the folder again. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 **Validate** (optional), with the [Agent Skills reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref):
 ```bash
-skills-ref validate nestjs-microservices-skill/nestjs-microservices
+skills-ref validate nestjs-battle-tested/nestjs-battle-tested
 ```
 
 ## Use
@@ -105,7 +107,7 @@ You don't need to invoke it. It triggers on NestJS work:
 - "Dockerize the new notifications app"
 - "Review this diff before I merge"
 
-In Claude Code you can also call it directly with `/nestjs-microservices`.
+In Claude Code you can also call it directly with `/nestjs-battle-tested`.
 
 **Starting a new project:** ask your agent to scaffold a gateway and one worker with this skill. It copies the assets, sets up the libs, and writes a `CLAUDE.md` from `assets/CLAUDE.template.md` that holds only what's specific to your project. `references/examples.md` shows the tree you should end up with.
 
@@ -120,7 +122,7 @@ This is an opinionated stack: NestJS, pnpm, Prisma, zod (not class-validator), B
 
 ## Evals
 
-`nestjs-microservices/evals/` holds five test prompts with graded expectations, in the layout `claude plugin eval` reads:
+`nestjs-battle-tested/evals/` holds five test prompts with graded expectations, in the layout `claude plugin eval` reads:
 - scaffolding a gateway and a worker
 - reading another service's data
 - an order write that must enqueue a job and survive retries
@@ -129,7 +131,7 @@ This is an opinionated stack: NestJS, pnpm, Prisma, zod (not class-validator), B
 
 With Claude Code, run them from the skill folder:
 ```bash
-cd nestjs-microservices && claude plugin eval . --allow-tools Write,Edit,Bash --scaffold
+cd nestjs-battle-tested && claude plugin eval . --allow-tools Write,Edit,Bash --scaffold
 ```
 These are real, billed model runs.
 
