@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: cache-product-search
+expected_outcome: |
+  getProduct(id) is cached in the catalog service with getOrSet, a key builder, an invalidation helper
+  called after writes, and a named TTL; searchProducts is not cached by raw query (or only with a
+  clear justification), with a No cache comment and a suggestion to fix indexes or cache a narrower
+  stable piece instead.

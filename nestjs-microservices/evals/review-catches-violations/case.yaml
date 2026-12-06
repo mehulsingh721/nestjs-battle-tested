@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: review-catches-violations
+expected_outcome: |
+  The review flags the commit-then-enqueue dual write, the direct query of another service's table,
+  caching the users service's answer, the raw process.env read, the unnamed numeric literals, and the
+  missing idempotency on create; each with the fix the skill prescribes.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: order-placed-enqueues-job
+expected_outcome: |
+  The order insert and the follow-up message are written in one database transaction via the
+  transactional outbox (@nestjs/outbox, outbox.add(tx, ...)), with the BullMQ job enqueued from an
+  outbox handler using the message id as the job id; POST /orders requires an Idempotency-Key
+  (@nestjs/idempotency, @Idempotent({ required: true })) and the key is forwarded to the orders
+  service, which enforces it with a unique constraint.

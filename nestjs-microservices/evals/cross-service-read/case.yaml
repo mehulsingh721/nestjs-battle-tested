@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cross-service-read
+expected_outcome: |
+  The orders service asks the users service over a typed RPC contract (ideally a batched getMany by
+  ids) rather than querying the users table directly; the users service caches its own read; orders
+  does not cache the users service's answer; the call has a deadline and a fallback.
