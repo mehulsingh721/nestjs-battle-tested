@@ -1,15 +1,19 @@
 # Changelog
 
-All notable changes to the `nestjs-battle-tested` skill. Versions match `metadata.version` in `nestjs-battle-tested/SKILL.md` and the GitHub releases.
+All notable changes to the `nestjs-battle-tested` skill. Versions match `metadata.version` in `skills/nestjs-battle-tested/SKILL.md`, `version` in `.claude-plugin/plugin.json`, and the GitHub releases.
 
-## 1.2.0 (unreleased)
+## 1.2.0 (2026-12-06)
 
 Fixes from a public-share audit of v1.1.0.
+
+**Install it in any agent.** The skill lives at `skills/nestjs-battle-tested/`, the standard location the [`skills` CLI](https://github.com/vercel-labs/skills) discovers, so `npx skills add mehulsingh721/nestjs-battle-tested` installs it into any supported agent. New `INSTALL.md` covers every method, plus the project and global skills folder of each supported agent. The repo is also a Claude Code plugin marketplace (`.claude-plugin/`).
+
+**Agent-neutral.** The project instructions template is now `assets/AGENTS.template.md` (an `AGENTS.md`), with a note on pointing tool-specific files such as `CLAUDE.md` or `GEMINI.md` at it. The skill's wording no longer assumes one agent.
 
 **Renamed** from `nestjs-microservices` to **`nestjs-battle-tested`**. The skill name, its folder, the `/nestjs-battle-tested` command and the repo (now `github.com/mehulsingh721/nestjs-battle-tested`) all change. The old repo URL redirects.
 
 **Packaging**
-- The skill now lives in `nestjs-battle-tested/`, so its folder matches its `name`, as the Agent Skills spec requires. Repo files (README, LICENSE, this changelog) stay at the root. **Install paths changed:** see the README.
+- The skill's folder matches its `name`, as the Agent Skills spec requires. Repo files (README, LICENSE, this changelog) stay at the root. **Install paths changed:** see the README.
 - `SKILL.md` frontmatter gains `license`, `compatibility` (Node.js 20.12+, NestJS 11+) and `metadata.version`.
 
 **New guidance**

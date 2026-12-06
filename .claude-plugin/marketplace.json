@@ -1,0 +1,15 @@
+{
+  "name": "mehulsingh721-skills",
+  "description": "Agent Skills by Mehul Singh",
+  "owner": {
+    "name": "Mehul Singh",
+    "url": "https://github.com/mehulsingh721"
+  },
+  "plugins": [
+    {
+      "name": "nestjs-battle-tested",
+      "source": "./",
+      "description": "Battle-tested rules for scalable NestJS microservices: typed gRPC contracts, owner-side Redis caching, BullMQ jobs, a transactional outbox, idempotency keys, Docker and a hardened gateway."
+    }
+  ]
+}

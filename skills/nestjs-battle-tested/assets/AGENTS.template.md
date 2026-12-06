@@ -1,4 +1,8 @@
-# CLAUDE.md
+# AGENTS.md
+
+<!-- Save as AGENTS.md at the repo root. If your coding agent reads a different file
+     (CLAUDE.md, GEMINI.md, .cursor/rules, …), point that file at this one: an import line
+     such as `@AGENTS.md`, or a symlink. Keep one copy of the rules, not one per tool. -->
 
 Root directives for <Project>. Read this first, every session.
 

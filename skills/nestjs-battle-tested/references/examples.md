@@ -67,7 +67,7 @@ acme/
 ├── .dockerignore  .gitignore                  # assets/dockerignore, assets/gitignore
 ├── config.example.yaml                        # committed; config.yaml is not
 ├── eslint.config.mjs  tsconfig.json  nest-cli.json
-├── CLAUDE.md                                  # from assets/CLAUDE.template.md: project-specific rules only
+├── AGENTS.md                                  # from assets/AGENTS.template.md: project-specific rules only
 ├── DECISIONS.md
 └── package.json                               # proto:sync, db:*, infra, stack scripts
 ```

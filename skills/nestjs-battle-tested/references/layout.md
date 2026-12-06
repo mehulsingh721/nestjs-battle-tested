@@ -37,7 +37,7 @@
 ├── eslint.config.mjs
 ├── nest-cli.json            # "monorepo": true, "webpack": true
 ├── tsconfig.json            # paths: @<scope>/<lib> → libs/<lib>/src
-├── CLAUDE.md
+├── AGENTS.md                # project-specific rules for every coding agent (assets/AGENTS.template.md)
 ├── DECISIONS.md
 └── package.json             # pnpm, "packageManager" pinned, engines.node = Active LTS
 ```
@@ -50,7 +50,7 @@ Stack defaults: Node Active LTS, NestJS current major, TypeScript strict, pnpm, 
 2. Copy `assets/tsconfig.json` (the strict flags plus `noUncheckedIndexedAccess`), `assets/eslint.config.mjs`, `assets/Dockerfile`, `assets/docker-compose.yml`, `assets/dockerignore` (as `.dockerignore`), `assets/gitignore` (as `.gitignore`) and `assets/config.example.yaml`. Then run `cp config.example.yaml config.yaml` and fill in your local values.
 3. Create the libs with `nest g lib <name>`, choosing `@<scope>` as the prefix. Start with `constants`, `contracts`, `db`, `queue` and `observability`.
 4. Write `libs/contracts/src/env.ts` as `config.md` describes: the `config.yaml` loader, plus one zod schema for every setting, parsed once, failing fast at boot. Expose it through `ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, validate: () => ({ ...env() }) })`, wrapped in an `appConfigModule()` function so importing the lib doesn't parse the environment. Inject `ConfigService<Env, true>` in classes. Call `env()` directly only in `main.ts` and in transport factories.
-5. Write the project's `CLAUDE.md` from `assets/CLAUDE.template.md`. Fill in only the parts that belong to this project: its prime directive, its never-build list and its spec map.
+5. Write the project's `AGENTS.md` from `assets/AGENTS.template.md`. If the team's agent reads a different file (`CLAUDE.md`, `GEMINI.md`, `.cursor/rules`), point it at `AGENTS.md` with an import or a symlink, so there's one copy of the rules. Fill in only the parts that belong to this project: its prime directive, its never-build list and its spec map.
 6. Add `"proto:sync"`, `"db:generate"`, `"db:migrate"`, `"db:deploy"`, `"infra"` (compose up of the infra services only) and `"stack"` scripts.
 7. Start `DECISIONS.md` with the choices made while scaffolding.
 

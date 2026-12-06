@@ -17,8 +17,11 @@ A rule without a reason doesn't belong here. Keep each reference file focused, a
 
 ## Before opening a PR
 
-- [ ] The skill folder still validates: `skills-ref validate nestjs-battle-tested` (the [Agent Skills reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref)). The folder name must equal `name` in `SKILL.md`.
+- [ ] The skill validates: `skills-ref validate skills/nestjs-battle-tested` (the [Agent Skills reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref)). The folder name must equal `name` in `SKILL.md`.
+- [ ] The Claude Code marketplace still validates, if you touched `.claude-plugin/`: `claude plugin validate .`
+- [ ] If you moved files, check after merging that the `skills` CLI still finds the skill: `npx skills add mehulsingh721/nestjs-battle-tested --list`.
+- [ ] The wording stays agent-neutral. Name a specific agent only where something really is specific to it, and add new agents' folders to `INSTALL.md` §4 from that agent's docs.
 - [ ] Code snippets match the current docs of the library they use, and say so where an API differs between versions.
 - [ ] Nothing names a private project, person or company.
-- [ ] If behavior changed, add or update a case in `nestjs-battle-tested/evals/` (one folder per case, with `prompt.md`, `case.yaml` and `graders/`). With Claude Code you can run them from the skill folder: `claude plugin eval . --allow-tools Write,Edit,Bash --scaffold`. These are real, billed model runs.
-- [ ] Add an entry to `CHANGELOG.md`, and bump `metadata.version` in `SKILL.md` for a release.
+- [ ] If behavior changed, add or update a case in `skills/nestjs-battle-tested/evals/` (one folder per case, with `prompt.md`, `case.yaml` and `graders/`).
+- [ ] Add an entry to `CHANGELOG.md`. For a release, bump the version in **both** `skills/nestjs-battle-tested/SKILL.md` (`metadata.version`) and `.claude-plugin/plugin.json` (`version`), then attach a fresh `nestjs-battle-tested.skill` to the GitHub release.

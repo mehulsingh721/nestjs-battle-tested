@@ -1,8 +1,8 @@
 # nestjs-battle-tested
 
-**Battle-tested rules for scalable NestJS microservices, as an Agent Skill.** Every rule here survived production: each one exists because something broke without it.
+**Battle-tested rules for scalable NestJS microservices, as an Agent Skill for any coding agent.** Every rule here survived production: each one exists because something broke without it.
 
-House rules from a production NestJS monorepo, packaged as an [Agent Skill](https://agentskills.io) for Claude Code, Cursor and other agents: typed gRPC contracts from one zod registry, owner-side Redis caching, BullMQ for anything that costs money or must survive a restart, a transactional outbox and idempotency keys for writes that must not be lost or repeated, and a gateway that fails closed. Your coding agent stops reinventing the backend in every project.
+House rules from a production NestJS monorepo, packaged as an [Agent Skill](https://agentskills.io), the open format that dozens of coding agents load (Amp, Claude Code, Cline, Codex, Continue, Cursor, Gemini CLI, GitHub Copilot, Goose, OpenCode, OpenHands, Roo Code, Windsurf, Zed and [many more](INSTALL.md#4-where-each-agent-looks-for-skills)): typed gRPC contracts from one zod registry, owner-side Redis caching, BullMQ for anything that costs money or must survive a restart, a transactional outbox and idempotency keys for writes that must not be lost or repeated, and a gateway that fails closed. Your coding agent stops reinventing the backend in every project.
 
 Write the rules down once, and stop repeating them in every project's prompt.
 
@@ -43,58 +43,54 @@ Every rule comes with its *reason*, so the agent can tell when a case falls outs
 ## What's inside
 
 ```
-nestjs-battle-tested/            ← the skill: this folder is what you install
-  SKILL.md                       The rules in brief, working habits, review checklist
+skills/nestjs-battle-tested/      ← the skill: this folder is what gets installed
+  SKILL.md                        The rules in brief, working habits, review checklist
   references/
-    layout.md                    Monorepo shape, scaffolding, adding apps and libs, file naming
-    transports.md                gRPC contract registry (and its JsonMessage trade-off),
-                                 request/response between services, Redis events, BullMQ
-    reliability.md               Transactional outbox + idempotency keys (@nestjs/outbox,
-                                 @nestjs/idempotency), consumers, operations
-    caching.md                   Decide-first criteria, owner-side caching, keys, invalidation, TTLs
-    config.md                    config.yaml + one zod env schema, fail at boot, production checks
-    gateway.md                   main.ts order, helmet/CORS/proxy, timeouts, rate limits, websockets
-    typescript.md                Constants, types, style, DRY, build-less rules, comments
-    docker.md                    Dockerfile and compose rules
-    production.md                Production-hardening checklist (P0–P3), each with "Done when"
-    examples.md                  The full scaffold tree for a gateway + one worker, one request traced
-  assets/                        Dockerfile, docker-compose.yml, dockerignore, gitignore,
-                                 config.example.yaml, eslint.config.mjs, tsconfig.json, CLAUDE.template.md
-  evals/                         Five eval cases (scaffold, cross-service read, outbox +
-                                 idempotency, caching search, review)
+    layout.md                     Monorepo shape, scaffolding, adding apps and libs, file naming
+    transports.md                 gRPC contract registry (and its JsonMessage trade-off),
+                                  request/response between services, Redis events, BullMQ
+    reliability.md                Transactional outbox + idempotency keys (@nestjs/outbox,
+                                  @nestjs/idempotency), consumers, operations
+    caching.md                    Decide-first criteria, owner-side caching, keys, invalidation, TTLs
+    config.md                     config.yaml + one zod env schema, fail at boot, production checks
+    gateway.md                    main.ts order, helmet/CORS/proxy, timeouts, rate limits, websockets
+    typescript.md                 Constants, types, style, DRY, build-less rules, comments
+    docker.md                     Dockerfile and compose rules
+    production.md                 Production-hardening checklist (P0–P3), each with "Done when"
+    examples.md                   The scaffold tree for a gateway + one worker, one request traced
+  assets/                         Dockerfile, docker-compose.yml, dockerignore, gitignore,
+                                  config.example.yaml, eslint.config.mjs, tsconfig.json,
+                                  AGENTS.template.md
+  evals/                          Five eval cases (scaffold, cross-service read, outbox +
+                                  idempotency, caching search, review)
+.claude-plugin/                   Manifests for installing from the Claude Code plugin marketplace
+INSTALL.md                        Every install method, and the skills folder of each agent
 CHANGELOG.md  CONTRIBUTING.md  LICENSE
 ```
 
-The agent reads `SKILL.md` when the skill triggers, and opens a reference only when the task needs it, so the context stays small.
+When the skill triggers, the agent reads `SKILL.md`, and it opens a reference only when the task needs it, so the context stays small.
 
 ## Install
 
-The skill is the `nestjs-battle-tested/` folder *inside* the repo. Copy that folder into your tool's skills directory; its name must stay `nestjs-battle-tested`. (After cloning, the path is `nestjs-battle-tested/nestjs-battle-tested`: the repo, then the skill inside it.)
+It works in any agent that supports Agent Skills. Choose one:
+
+**One command, any agent.** The open-source [`skills` CLI](https://github.com/vercel-labs/skills) installs straight from this repo (nothing is published to npm):
+
+```bash
+npx skills add mehulsingh721/nestjs-battle-tested        # this project
+npx skills add mehulsingh721/nestjs-battle-tested -g     # every project on this machine
+```
+
+It detects your agents and asks which to install into. Add `-a <agent>` to choose up front (for example `-a opencode -a cursor`), or `-y` to skip prompts.
+
+**By hand, any agent.** Copy the `skills/nestjs-battle-tested` folder into your agent's skills folder, keeping its name:
 
 ```bash
 git clone https://github.com/mehulsingh721/nestjs-battle-tested
+cp -R nestjs-battle-tested/skills/nestjs-battle-tested <your-agent's-skills-folder>/
 ```
 
-**Claude Code: every project on this machine**
-```bash
-mkdir -p ~/.claude/skills && cp -R nestjs-battle-tested/nestjs-battle-tested ~/.claude/skills/
-```
-
-**Claude Code: one project, shared with your team** (commit it)
-```bash
-mkdir -p .claude/skills && cp -R /path/to/nestjs-battle-tested/nestjs-battle-tested .claude/skills/
-```
-
-**Cursor and other Agent Skills tools:** copy the same folder into that tool's skills directory, at the project or user level. For Cursor that's a `skills` folder under `.cursor/` in the project or in your home folder, and some tools share an `.agents/skills/` folder. Check your tool's docs for the exact path your version reads.
-
-**Claude.ai / Claude desktop:** download `nestjs-battle-tested.skill` from the [latest release](https://github.com/mehulsingh721/nestjs-battle-tested/releases/latest), then upload it under *Settings → Capabilities → Skills*.
-
-**Update:** run `git -C nestjs-battle-tested pull`, then copy the folder again. See [CHANGELOG.md](CHANGELOG.md) for what changed.
-
-**Validate** (optional), with the [Agent Skills reference validator](https://github.com/agentskills/agentskills/tree/main/skills-ref):
-```bash
-skills-ref validate nestjs-battle-tested/nestjs-battle-tested
-```
+Many agents read the shared project folder `.agents/skills/`. **[INSTALL.md](INSTALL.md) lists the project and global folder for every supported agent**, from AdaL to Zed, plus native installers (the Claude Code plugin marketplace, and uploading to the Claude apps), how to update and remove it, and how to check it's loaded.
 
 ## Use
 
@@ -107,33 +103,29 @@ You don't need to invoke it. It triggers on NestJS work:
 - "Dockerize the new notifications app"
 - "Review this diff before I merge"
 
-In Claude Code you can also call it directly with `/nestjs-battle-tested`.
+Agents that let you call a skill by name (often as `/nestjs-battle-tested`) can invoke it directly.
 
-**Starting a new project:** ask your agent to scaffold a gateway and one worker with this skill. It copies the assets, sets up the libs, and writes a `CLAUDE.md` from `assets/CLAUDE.template.md` that holds only what's specific to your project. `references/examples.md` shows the tree you should end up with.
+**Starting a new project:** ask your agent to scaffold a gateway and one worker with this skill. It copies the assets, sets up the libs, and writes an `AGENTS.md` from `assets/AGENTS.template.md` that holds only what's specific to your project. If your agent reads a different file (`CLAUDE.md`, `GEMINI.md`, `.cursor/rules`), point it at `AGENTS.md`. `references/examples.md` shows the tree you should end up with.
 
 ## Opinions, and how to override them
 
 This is an opinionated stack: NestJS, pnpm, Prisma, zod (not class-validator), BullMQ, Redis, gRPC, PostgreSQL, and Docker Compose for local development.
 
 - **It's a Nest CLI monorepo with real service boundaries, on one shared database.** Each service owns its tables, and the others ask it over RPC and never query them, but they share one Postgres database and one Prisma schema. It's not textbook database-per-service. Ownership is enforced by the contracts and the review checklist, and optionally by per-app database roles or a lint rule.
-- **Your project wins.** A project's own `CLAUDE.md` and specs take precedence, and an existing project's conventions are followed rather than refactored uninvited.
+- **Your project wins.** A project's own instructions file (`AGENTS.md` or its agent's equivalent) and specs take precedence, and an existing project's conventions are followed rather than refactored uninvited.
 - **Exceptions are part of the rules.** gRPC is the default, not a law, and a read is cached only after it passes four questions. Each exception is written down with *what would make it wrong*.
 - **Multi-tenancy is optional.** The tenant-isolation rules apply only when your app is multi-tenant.
 
 ## Evals
 
-`nestjs-battle-tested/evals/` holds five test prompts with graded expectations, in the layout `claude plugin eval` reads:
+`skills/nestjs-battle-tested/evals/` holds five test prompts with graded expectations:
 - scaffolding a gateway and a worker
 - reading another service's data
 - an order write that must enqueue a job and survive retries
 - caching a search endpoint
 - reviewing a file seeded with violations
 
-With Claude Code, run them from the skill folder:
-```bash
-cd nestjs-battle-tested && claude plugin eval . --allow-tools Write,Edit,Bash --scaffold
-```
-These are real, billed model runs.
+Each case is a folder with `prompt.md` (the task), `case.yaml` (what success looks like) and `graders/` (one checkable statement per file). To run one in any agent, install the skill, give the agent the prompt, and check the result against the graders. The layout is also the one `claude plugin eval` reads, if you use Claude Code: `cd skills/nestjs-battle-tested && claude plugin eval . --allow-tools Write,Edit,Bash --scaffold` (these are real, billed model runs).
 
 ## Notes
 
