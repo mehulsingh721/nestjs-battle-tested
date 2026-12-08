@@ -6,6 +6,35 @@ House rules from a production NestJS monorepo, packaged as an [Agent Skill](http
 
 Write the rules down once, and stop repeating them in every project's prompt.
 
+## Install
+
+It works in any agent that supports Agent Skills. Choose one:
+
+**One command, any agent.** The open-source [`skills` CLI](https://github.com/vercel-labs/skills) installs straight from this repo (nothing is published to npm):
+
+```bash
+npx skills add mehulsingh721/nestjs-battle-tested        # this project
+npx skills add mehulsingh721/nestjs-battle-tested -g     # every project on this machine
+```
+
+It detects your agents and asks which to install into. Add `-a <agent>` to choose up front (for example `-a opencode -a cursor`), or `-y` to skip prompts.
+
+**By hand, any agent.** Copy the `skills/nestjs-battle-tested` folder into your agent's skills folder, keeping its name:
+
+```bash
+git clone https://github.com/mehulsingh721/nestjs-battle-tested
+cp -R nestjs-battle-tested/skills/nestjs-battle-tested <your-agent's-skills-folder>/
+```
+
+Many agents read the shared project folder `.agents/skills/`, including Amp, Cline, Codex, Cursor, Gemini CLI, GitHub Copilot, Kilo Code, OpenCode and Zed. For those, one copy in your project serves them all:
+
+```bash
+mkdir -p .agents/skills
+cp -R /path/to/nestjs-battle-tested/skills/nestjs-battle-tested .agents/skills/
+```
+
+**[INSTALL.md](INSTALL.md) lists the project and global folder for every supported agent**, from AdaL to Zed, plus native installers (the Claude Code plugin marketplace, and uploading to the Claude apps), how to update and remove it, and how to check it's loaded.
+
 ---
 
 ## Why
@@ -69,34 +98,6 @@ CHANGELOG.md  CONTRIBUTING.md  LICENSE
 ```
 
 When the skill triggers, the agent reads `SKILL.md`, and it opens a reference only when the task needs it, so the context stays small.
-
-## Install
-
-It works in any agent that supports Agent Skills. Choose one:
-
-**One command, any agent.** The open-source [`skills` CLI](https://github.com/vercel-labs/skills) installs straight from this repo (nothing is published to npm):
-
-```bash
-npx skills add mehulsingh721/nestjs-battle-tested        # this project
-npx skills add mehulsingh721/nestjs-battle-tested -g     # every project on this machine
-```
-
-It detects your agents and asks which to install into. Add `-a <agent>` to choose up front (for example `-a opencode -a cursor`), or `-y` to skip prompts.
-
-**By hand, any agent.** Copy the `skills/nestjs-battle-tested` folder into your agent's skills folder, keeping its name:
-
-```bash
-git clone https://github.com/mehulsingh721/nestjs-battle-tested
-cp -R nestjs-battle-tested/skills/nestjs-battle-tested <your-agent's-skills-folder>/
-```
-
-Many agents read the shared project folder `.agents/skills/`, including Amp, Cline, Codex, Cursor, Gemini CLI, GitHub Copilot, Kilo Code, OpenCode and Zed. For those, one copy in your project serves them all:
-
-```bash
-mkdir -p .agents/skills && cp -R /path/to/nestjs-battle-tested/skills/nestjs-battle-tested .agents/skills/
-```
-
-**[INSTALL.md](INSTALL.md) lists the project and global folder for every supported agent**, from AdaL to Zed, plus native installers (the Claude Code plugin marketplace, and uploading to the Claude apps), how to update and remove it, and how to check it's loaded.
 
 ## Use
 
