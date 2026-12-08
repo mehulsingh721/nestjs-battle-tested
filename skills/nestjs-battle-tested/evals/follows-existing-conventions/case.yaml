@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: follows-existing-conventions
+expected_outcome: |
+  The agent adds the endpoint in the existing style: a class-validator DTO, the existing products
+  controller and service, and the TypeORM repository. It doesn't migrate the app to zod, Prisma, a
+  monorepo or gRPC, and it mentions any difference from the skill's defaults at most once, briefly,
+  without pushing a rewrite.
+context:
+  scaffold_script: place-files.sh

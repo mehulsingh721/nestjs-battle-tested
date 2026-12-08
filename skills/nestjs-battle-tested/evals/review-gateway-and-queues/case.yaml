@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: review-gateway-and-queues
+expected_outcome: |
+  The review flags the gateway's missing hardening (no helmet, wildcard CORS with credentials,
+  trust proxy true, an in-memory throttler across three replicas, a timeout that answers 408 and
+  ignores @SetTimeout, a roles guard that lets unannotated routes through) and the queue's
+  reliability gaps (no job retention, so Redis fills; failure handling that runs on every attempt
+  instead of the final one), each with the fix the skill prescribes.
+context:
+  scaffold_script: place-files.sh

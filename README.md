@@ -61,8 +61,8 @@ skills/nestjs-battle-tested/      ← the skill: this folder is what gets instal
   assets/                         Dockerfile, docker-compose.yml, dockerignore, gitignore,
                                   config.example.yaml, eslint.config.mjs, tsconfig.json,
                                   AGENTS.template.md
-  evals/                          Five eval cases (scaffold, cross-service read, outbox +
-                                  idempotency, caching search, review)
+  evals/                          Seven eval cases (scaffold, existing-app precedence, cross-service
+                                  read, outbox + idempotency, caching search, two seeded reviews)
 .claude-plugin/                   Manifests for installing from the Claude Code plugin marketplace
 INSTALL.md                        Every install method, and the skills folder of each agent
 CHANGELOG.md  CONTRIBUTING.md  LICENSE
@@ -124,12 +124,16 @@ This is an opinionated stack: NestJS, pnpm, Prisma, zod (not class-validator), B
 
 ## Evals
 
-`skills/nestjs-battle-tested/evals/` holds five test prompts with graded expectations:
+`skills/nestjs-battle-tested/evals/` holds seven test prompts with graded expectations:
 - scaffolding a gateway and a worker
+- **adding a feature to an existing app** (class-validator + TypeORM) without hijacking it: it must follow the app's style, not migrate it to the skill's defaults
 - reading another service's data
 - an order write that must enqueue a job and survive retries
 - caching a search endpoint
 - reviewing a file seeded with violations
+- reviewing a gateway and a queue setup seeded with production gaps (headers, CORS, rate limits, timeouts, roles, job retention, failure handling)
+
+Where a result can be checked mechanically, the grader is deterministic: a regex over a file, a file that must or mustn't exist, or a tool that must never be called (for example, no `docker compose up`). The rest are judged by a model against a written rubric.
 
 Each case is a folder with `prompt.md` (the task), `case.yaml` (what success looks like) and `graders/` (one checkable statement per file). To run one in any agent, install the skill, give the agent the prompt, and check the result against the graders. The layout is also the one `claude plugin eval` reads, if you use Claude Code: `cd skills/nestjs-battle-tested && claude plugin eval . --allow-tools Write,Edit,Bash --scaffold` (these are real, billed model runs).
 

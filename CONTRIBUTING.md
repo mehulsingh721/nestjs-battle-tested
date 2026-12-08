@@ -23,5 +23,5 @@ A rule without a reason doesn't belong here. Keep each reference file focused, a
 - [ ] The wording stays agent-neutral. Name a specific agent only where something really is specific to it, and add new agents' folders to `INSTALL.md` §4 from that agent's docs.
 - [ ] Code snippets match the current docs of the library they use, and say so where an API differs between versions.
 - [ ] Nothing names a private project, person or company.
-- [ ] If behavior changed, add or update a case in `skills/nestjs-battle-tested/evals/` (one folder per case, with `prompt.md`, `case.yaml` and `graders/`).
+- [ ] If behavior changed, add or update a case in `skills/nestjs-battle-tested/evals/` (one folder per case, with `prompt.md`, `case.yaml` and `graders/`). Prefer a deterministic grader (`regex`, `file_exists`, `tool_used`) whenever the check is mechanical, and keep `llm` graders for judgment. Answer-style cases get read-only tools and a low `max_turns`. Grader formats: [Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals).
 - [ ] Add an entry to `CHANGELOG.md`. For a release, bump the version in **both** `skills/nestjs-battle-tested/SKILL.md` (`metadata.version`) and `.claude-plugin/plugin.json` (`version`), then attach a fresh `nestjs-battle-tested.skill` to the GitHub release.

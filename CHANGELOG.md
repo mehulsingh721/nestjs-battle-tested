@@ -2,6 +2,13 @@
 
 All notable changes to the `nestjs-battle-tested` skill. Versions match `metadata.version` in `skills/nestjs-battle-tested/SKILL.md`, `version` in `.claude-plugin/plugin.json`, and the GitHub releases.
 
+## Unreleased
+
+**Evals** (repo only; not part of the installed skill)
+- Two new cases: `follows-existing-conventions` (an existing class-validator + TypeORM app must keep its style; no zod, Prisma or monorepo rewrite) and `review-gateway-and-queues` (helmet, CORS, trust proxy, in-memory throttling, 408 vs 504 and an ignored `@SetTimeout`, fail-open roles, job retention, final-attempt failure handling).
+- Deterministic graders where a check is mechanical: `regex` on file contents, `file_exists`, and `tool_used` (no docker commands, no zod or Prisma installs, the skill was invoked). 11 of 45 graders are now deterministic.
+- Answer-style cases run with read-only tools and `max_turns: 10`, so a run can't spend its budget scaffolding a project nobody asked for.
+
 ## 1.2.1 (2026-12-06)
 
 - `reliability.md`: `@nestjs/idempotency` ships no Redis or Postgres store, only the `IdempotencyStore` contract, so you write the store; a Redis store needs its own key prefix and `noeviction`. The outbox example injects `ConfigService` like the other modules, and `db:deploy` runs the outbox migration too.
