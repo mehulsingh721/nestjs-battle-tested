@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: cached-child-read
+expected_outcome: |
+  getTask gets the project through the cached getProject (no direct project query), computes the
+  visibility decision per request from the cached project, reads the task through getOrSet with the
+  task query and its not-found check inside the fetch, and checks the task belongs to the project.
+  With a warm cache, the read makes zero database queries.

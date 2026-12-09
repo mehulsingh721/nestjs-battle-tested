@@ -4,6 +4,14 @@ All notable changes to the `nestjs-battle-tested` skill. Versions match `metadat
 
 ## Unreleased
 
+**Caching: a warm hit makes zero database queries** (from a real agent mistake: a parent lookup queried the database ahead of the cache on every child read)
+- `caching.md` §1a, new: every query a cached read needs, including its not-found check, lives inside the `getOrSet` fetch; parent, existence and ownership checks use the parent's cached getter; access decisions are computed per request from cached facts and never cached. Wrong and right versions side by side.
+- §2 separates authorization *decisions* and revocation state (never cached) from the facts a decision reads (owner, status, visibility), which the owner's cache may serve.
+- §5: bulk updates, guarded status updates and cascading deletes collect every affected id and invalidate after commit.
+- §7: every cache client (the store and any raw Redis client) shares one cache-connection config.
+- `SKILL.md`: the zero-query rule in the caching summary and the review checklist.
+- New eval `cached-child-read`: a regression test for this mistake.
+
 **Evals** (repo only; not part of the installed skill)
 - Two new cases: `follows-existing-conventions` (an existing class-validator + TypeORM app must keep its style; no zod, Prisma or monorepo rewrite) and `review-gateway-and-queues` (helmet, CORS, trust proxy, in-memory throttling, 408 vs 504 and an ignored `@SetTimeout`, fail-open roles, job retention, final-attempt failure handling).
 - Deterministic graders where a check is mechanical: `regex` on file contents, `file_exists`, and `tool_used` (no docker commands, no zod or Prisma installs, the skill was invoked). 11 of 45 graders are now deterministic.

@@ -74,7 +74,8 @@ Each rule has a reason. When a case falls outside the rule, the reason decides i
 **Caching** (`references/caching.md`)
 - **Decide before caching; caching is the default only once you've decided.** Cache a read only if all four hold: staleness is acceptable, the same key will be asked for again, this service owns the data and every write to it can invalidate, and the source is slower than Redis. Otherwise leave a `// No cache: <reason>` comment (money and stock, reads inside a write transaction, authorization decisions, open-ended search, one-off admin reads). Never cache *because* it's a getter, never cache another service's answer, and never hide a missing index behind a cache.
 - Use `CacheService.getOrSet(key, schema, fetch, ttl)`: cache-aside, with concurrent misses coalesced into one fetch, and the value parsed with the contract's zod schema on the way out (JSON turns dates into strings, and old deploys cache old shapes). A cache failure falls through to the source and never fails the read.
-- Each entity gets one key builder, with the prefix and a version segment in constants, and one invalidation helper that deletes every key derived from it (by id, by other lookups, the lists it's in). Every write path calls that helper *after* commit, for both the old and the new key values.
+- **A warm cache hit makes zero database queries.** The query and its not-found check live *inside* the `getOrSet` fetch. A parent, existence or ownership check goes through the parent's own cached getter, never a direct query ahead of the cache, which would run on every hit. Compute access decisions per request from the owner's cached facts (owner, status, visibility), and never cache the decision itself. Revocation (a revoked session, a removed role) is read live unless revoking invalidates it.
+- Each entity gets one key builder, with the prefix and a version segment in constants, and one invalidation helper that deletes every key derived from it (by id, by other lookups, the lists it's in). Every write path calls that helper *after* commit, for both the old and the new key values, and bulk updates, guarded status updates and cascading deletes collect every affected id first.
 - Every key has a TTL: a named constant chosen by how stale the read may be, with a default when none is passed. Keep cache keys apart from BullMQ's, and never use `KEYS`, `FLUSHDB` or pattern deletes.
 
 **Contracts and validation**
@@ -141,6 +142,7 @@ Use this list when reviewing a diff or finishing a feature:
 - [ ] Generated with the Nest CLI, placed by the layout rules, and helpers and errors in their own files
 - [ ] Every new RPC is a `MessageDef`, the protos are re-synced, and the handler uses `@Handles` + `answer()`
 - [ ] Another service's data is fetched from its owner over RPC (batched, with a deadline), never from its tables; any exception is recorded
+- [ ] A warm cache hit makes zero database queries: no parent, existence or ownership query ahead of `getOrSet`
 - [ ] Each new read method passed the four caching questions: it's cached in the owner through `getOrSet`, or it carries `// No cache: <reason>`; writes call the entity's invalidation helper after commit; every key has a named TTL
 - [ ] Anything that spends money or must survive a restart is a job: `defineJob`, idempotent, scope in the payload
 - [ ] A write that triggers a job or event adds it with `outbox.add(tx, …)` in the same transaction; no `commit(); enqueue()`

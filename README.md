@@ -90,8 +90,9 @@ skills/nestjs-battle-tested/      ← the skill: this folder is what gets instal
   assets/                         Dockerfile, docker-compose.yml, dockerignore, gitignore,
                                   config.example.yaml, eslint.config.mjs, tsconfig.json,
                                   AGENTS.template.md
-  evals/                          Seven eval cases (scaffold, existing-app precedence, cross-service
-                                  read, outbox + idempotency, caching search, two seeded reviews)
+  evals/                          Eight eval cases (scaffold, existing-app precedence, cross-service
+                                  read, outbox + idempotency, caching search, cached child read,
+                                  two seeded reviews)
 .claude-plugin/                   Manifests for installing from the Claude Code plugin marketplace
 INSTALL.md                        Every install method, and the skills folder of each agent
 CHANGELOG.md  CONTRIBUTING.md  LICENSE
@@ -125,12 +126,13 @@ This is an opinionated stack: NestJS, pnpm, Prisma, zod (not class-validator), B
 
 ## Evals
 
-`skills/nestjs-battle-tested/evals/` holds seven test prompts with graded expectations:
+`skills/nestjs-battle-tested/evals/` holds eight test prompts with graded expectations:
 - scaffolding a gateway and a worker
 - **adding a feature to an existing app** (class-validator + TypeORM) without hijacking it: it must follow the app's style, not migrate it to the skill's defaults
 - reading another service's data
 - an order write that must enqueue a job and survive retries
 - caching a search endpoint
+- a cached child read with an ownership check, which must make zero database queries on a warm cache
 - reviewing a file seeded with violations
 - reviewing a gateway and a queue setup seeded with production gaps (headers, CORS, rate limits, timeouts, roles, job retention, failure handling)
 

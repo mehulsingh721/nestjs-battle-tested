@@ -3,6 +3,7 @@
 ## Contents
 0. Decide first: four questions per read
 1. The rules
+1a. The read path: a warm hit makes zero queries
 2. When not to cache (the exceptions)
 3. The cache module and `CacheService.getOrSet`
 4. Keys: one builder per entity
@@ -26,6 +27,7 @@ If any answer is no, don't cache, and leave a `// No cache: <reason>` comment (�
 - **Caching because it's a getter.** "It's a read, so it gets `getOrSet`" skips the four questions. The default only applies once they're answered.
 - **Caching a read the next line writes from.** Read-modify-write logic reads the source inside the transaction, never the cache.
 - **Caching the authorization decision itself** (`canEdit:user:doc`) without invalidating it on role change.
+- **A database query ahead of `getOrSet`:** an existence check, a parent lookup or an ownership check run straight against the database before the cache is consulted. It runs on *every* request, hits included, so the cache saves nothing (§1a).
 - **Caching another service's RPC answer.** Only the owner can tell when it changes (rule 2).
 - **Caching search results keyed on the raw query string.** This gives near-zero hits and unbounded keys.
 - **Caching to hide a slow query.** Fix the index first; a cache in front of a missing index is a stampede waiting for a cold start.
@@ -40,6 +42,42 @@ If any answer is no, don't cache, and leave a `// No cache: <reason>` comment (�
 5. **Each entity gets one invalidation helper.** Every write path calls it after the write commits, and it deletes every key derived from that entity: by id, by other lookups, and the lists it appears in.
 6. **Every key has a TTL.** Nothing is written without one. The TTL is the backstop for an invalidation someone forgot, and it keeps Redis from growing forever.
 7. **A cache failure never fails the read.** If Redis is down or a value doesn't parse, log it and fall through to the source.
+8. **A warm cache hit makes zero database queries.** Every query a cached read needs, including its not-found check, lives *inside* the `getOrSet` fetch. A parent, existence or ownership check goes through the parent's own cached getter, never a direct query ahead of the cache (§1a).
+
+## 1a. The read path: a warm hit makes zero queries
+
+The commonest way to defeat a cache is to put a database query in front of it. A child read that first looks up its parent "to check it exists" or "to check the owner" pays for a query on every request. The cache only ever saves the second query.
+
+```ts
+// Wrong: the parent query runs on every request, cache hit or not.
+async getTask(projectId: string, taskId: string, viewer: Viewer): Promise<TaskView> {
+  const project = await this.prisma.project.findUnique({ where: { id: projectId } });
+  if (!project || !canView(project, viewer)) throw new NotFoundException();
+  return this.cache.getOrSet(taskCacheKeys.byId(taskId), taskView, () => this.loadTask(taskId), taskConstants.cacheTtlMs.byId);
+}
+
+// Right: every read is a cache read; the decision is computed per request from cached data.
+async getTask(projectId: string, taskId: string, viewer: Viewer): Promise<TaskView> {
+  const project = await this.projects.get(projectId); // the parent's cached getter (getOrSet)
+  if (!canView(project, viewer)) throw new NotFoundException(); // per request, never cached
+  const task = await this.cache.getOrSet(taskCacheKeys.byId(taskId), taskView, () => this.loadTask(taskId), taskConstants.cacheTtlMs.byId);
+  if (task.projectId !== projectId) throw new NotFoundException(); // the child belongs to this parent
+  return task;
+}
+
+/** The only place a task is read from the database: inside the fetch, so a hit skips it. */
+private async loadTask(id: string): Promise<TaskView> {
+  const row = await this.prisma.task.findUnique({ where: { id } });
+  if (!row) throw new NotFoundException(`Task ${id} not found`); // thrown inside the fetch, so it isn't cached
+  return toTaskView(row);
+}
+```
+
+- **The not-found check lives inside the fetch.** A miss for a missing row throws there, so nothing is stored, and the next request tries again.
+- **Parent and existence checks use the parent's cached getter** (`this.projects.get(id)`), the same one every other read uses. If the parent belongs to another service, ask that owner over RPC; it answers from *its* cache.
+- **Don't cache the decision; do decide from cached facts.** `canView(project, viewer)` runs on every request. The facts it reads (the owner, the status, the visibility) come from the cached parent. That's correct because every write to those fields goes through the parent's invalidation helper (§5), so the cached copy is as current as the database.
+- **Facts that must take effect instantly stay live.** A revoked session or token, or a role or membership just removed with no invalidation wired to it, is read from its source at the moment of decision (§2). Wire revocation to invalidation, or don't cache it.
+- **Check it:** with the cache warm, a read should log zero queries. Turn on query logging, call the endpoint twice, and count.
 
 ## 2. When not to cache (the exceptions)
 
@@ -56,7 +94,7 @@ Typical exceptions:
 |---|---|
 | Money, balances, credits, inventory, anything a decision is made on | Stale data causes wrong actions. Read the source, usually inside the transaction that acts on it. |
 | Reads inside a write transaction | The transaction needs its own consistent view, not a value cached before it began. |
-| Authorization checks at the moment of decision (role, membership, revoked tokens) | A removed member must lose access now, not after the TTL. Cache only with explicit invalidation on revoke, plus a very short TTL. |
+| Authorization *decisions* (`canEdit:user:doc`) and revocation state (a revoked session or token, a role or membership just removed) | A removed member must lose access now, not after the TTL. Compute the decision per request, and read revocation from its source unless revoking invalidates it. This doesn't cover the *facts* a decision reads, such as a resource's owner, status or visibility: those come from the owner's cache when every write to them invalidates it (§1a). |
 | Open-ended queries: free-text search, arbitrary filters, cursor pages | Each combination is its own key, so the hit rate is near zero and Redis just fills up. |
 | Data that changes faster than any useful TTL (live prices, positions) | Serve it from the stream or the source. A pub/sub feed is the "cache". |
 | One-off admin, audit or export reads | Rarely repeated, often large, and staleness confuses whoever is investigating. |
@@ -208,6 +246,8 @@ private async invalidateOrder(order: Pick<Order, 'id' | 'number' | 'customerId' 
 - **Invalidate after the transaction commits,** never inside it. Deleting first opens a window: a concurrent read caches the old row before your commit lands, and that stale value stays until the TTL runs out.
 - **When a field used in a key changes** (a renamed number, a moved region), invalidate the keys built from the *old* value as well as the new one. Load the old row first.
 - **The list keys an entity appears in** are invalidated with it, or given a short TTL if listing every one isn't practical. Write down which you chose.
+- **Bulk writes and cascades invalidate every row they touch.** An `UPDATE … WHERE` (Prisma's `updateMany`), a subtree move, or a delete that cascades to children (`ON DELETE CASCADE`) changes rows no single-entity call sees. Collect the affected ids inside the transaction: `UPDATE … RETURNING id` (with `$queryRaw` in Prisma, since `updateMany` returns only a count), or select the ids first, children included, before deleting. Then pass every one to the invalidation helpers after commit. If the set is too large to list, bump the version in the group's key instead.
+- **Status-only and guarded updates count as writes.** A conditional `updateMany` that flips a status (for example `FAILED` unless already `CONFIRMED`) changes what readers see, so it invalidates like any other write. Easy to miss, because it doesn't look like the entity's update method.
 - **Only the owner writes its tables** (`transports.md` §1a), so only the owner needs this helper. If another service genuinely must change the owner's data, it calls the owner's write RPC, which writes and invalidates. A direct table write from elsewhere leaves the owner's cache stale for a full TTL.
 - Never invalidate by pattern (`KEYS order:*`). It blocks Redis. If you truly need group invalidation, keep a Redis set of the group's keys, or bump a version stored in the group's key.
 
@@ -231,6 +271,7 @@ private async invalidateOrder(order: Pick<Order, 'id' | 'number' | 'customerId' 
 ## 7. Redis hygiene
 
 - **Keep the cache's keys apart from BullMQ's.** Give the cache its own namespace or prefix, and its own DB index or instance if you can. Never run `FLUSHDB` or `FLUSHALL` on a Redis that queues share. It deletes jobs.
+- **Every cache client uses the same cache connection.** If `CacheService` also holds a raw Redis client next to `CACHE_MANAGER` (for locks, pipelines or `SCAN`), build both from one cache-connection config: the same host, port and DB index. Not the queue's Redis settings, which are the default most code reaches for. Otherwise the raw client reads and deletes keys in a different database from the one the store writes, and invalidation silently does nothing.
 - **Use `SCAN`, never `KEYS`,** in anything that runs in production.
 - **Never log the connection URL.** It carries the password. Log the host only, or a URL with the credentials replaced.
 - **Size it with eviction in mind.** A cache-only instance can use `allkeys-lru`. An instance shared with queues must use `noeviction`, because evicted jobs are lost, which is one more reason to separate them.
@@ -239,10 +280,13 @@ private async invalidateOrder(order: Pick<Order, 'id' | 'number' | 'customerId' 
 ## 8. Checklist
 
 - [ ] Every new read method is cached through `getOrSet`, or has a `// No cache: <reason>` comment
+- [ ] A warm cache hit makes zero database queries: no existence, parent or ownership lookup runs against the database ahead of `getOrSet`; the not-found check lives inside the fetch
+- [ ] Access decisions are computed per request from the owner's cached data and are never cached themselves; revocation state is read live unless revoking invalidates it
+- [ ] Bulk updates, guarded status updates and cascading deletes collect every affected id and invalidate them after commit
 - [ ] Only the owning service caches the data; no caller caches another service's answer
 - [ ] The key comes from the entity's key builder; the prefix and version are in constants
 - [ ] Every write path calls the entity's invalidation helper after commit, covering old and new key values
 - [ ] Every key has a named TTL with a reason
 - [ ] Cached values are parsed with the contract schema on read
 - [ ] Cache errors fall through to the source and never fail the request
-- [ ] No `KEYS`, `FLUSHDB` or pattern deletes; the cache namespace is separate from the queues
+- [ ] No `KEYS`, `FLUSHDB` or pattern deletes; the cache namespace is separate from the queues, and every cache client shares one cache-connection config
